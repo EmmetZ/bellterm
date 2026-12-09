@@ -1,10 +1,12 @@
 package app.bellterm.e2e
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,7 +55,7 @@ class SessionToolbarUiTest {
         var closed: String? = null
         compose.setContent {
             BelltermTheme(dark = true) {
-                Box(Modifier.width(320.dp)) {
+                Box(Modifier.width(320.dp).background(MaterialTheme.colorScheme.background)) {
                     SessionToolbar(
                         title = "A long workspace title",
                         state = Connection.State.Connecting,

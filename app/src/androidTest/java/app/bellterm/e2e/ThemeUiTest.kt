@@ -54,7 +54,8 @@ class ThemeUiTest {
             val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
             compose.runOnUiThread { app.settings.update { it.copy(themeMode = mode) } }
             compose.waitForIdle()
-            val expected = belltermColorScheme(dark).background.toArgb()
+            val background = belltermColorScheme(dark).background
+            val expected = background.toArgb()
             compose.runOnUiThread {
                 assertEquals(expected, (compose.activity.window.decorView.background as ColorDrawable).color)
                 // A contrasting window catches regressions in the Compose root
@@ -69,7 +70,16 @@ class ThemeUiTest {
                     compose.waitForIdle()
                     val image = compose.onRoot().captureToImage()
                     val pixels = image.toPixelMap()
-                    assertEquals("$mode $tag frame $frame", expected, pixels[0, image.height / 2].toArgb())
+                    val pixel = pixels[0, image.height / 2]
+                    val message = "$mode $tag frame $frame"
+                    // GPU alpha compositing can round each RGB channel by one
+                    // byte. Opacity must remain exact; white or window-colour
+                    // flashes are far outside this small RGB tolerance.
+                    assertEquals("$message opacity", 1f, pixel.alpha, 0f)
+                    val tolerance = 2f / 255f
+                    assertEquals("$message red", background.red, pixel.red, tolerance)
+                    assertEquals("$message green", background.green, pixel.green, tolerance)
+                    assertEquals("$message blue", background.blue, pixel.blue, tolerance)
                     if (frame == 5) {
                         val folder = File(app.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
                         File(folder, "$mode-${tag.replace(':', '-')}.png").outputStream().use {
