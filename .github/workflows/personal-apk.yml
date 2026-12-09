@@ -104,9 +104,9 @@ jobs:
           adb shell cmd uimode night no
           adb install -r -g apks/debug/app-debug.apk
           adb install -r -g apks/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w -r -e class app.bellterm.e2e.ThemeUiTest app.bellterm.themes.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/instrument.log"
+          adb shell am instrument -w -r -e class app.bellterm.e2e.ThemeUiTest,app.bellterm.e2e.SessionToolbarUiTest app.bellterm.themes.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/instrument.log"
           cat "$RUNNER_TEMP/instrument.log"
-          grep -q '^OK (3 tests)' "$RUNNER_TEMP/instrument.log"
+          grep -q '^OK (5 tests)' "$RUNNER_TEMP/instrument.log"
           ! grep -q 'INSTRUMENTATION_STATUS_CODE: -4' "$RUNNER_TEMP/instrument.log"
           SCRIPT
 

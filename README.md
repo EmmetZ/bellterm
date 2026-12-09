@@ -99,6 +99,10 @@ Android conventions it follows:
   A foreground-service notification shows the attachment, with **Disconnect**.
 - The soft keyboard types straight into the focused pane: no suggestions or
   autocorrect, and CJK input methods compose in place at the cursor.
+- A single 56 dp session toolbar keeps the workspace drawer, scrollable tabs,
+  new-tab button, and menu together. Tab targets remain 48 dp high; long
+  labels truncate, the active tab scrolls into view, and long-press still
+  offers Rename and Close. Workspace details stay in the drawer.
 - An extra-keys row sits above the keyboard: Esc, Tab, latching **Shift**,
   **Ctrl** and **Alt** for the next key (they combine, e.g. Shift+← or
   Ctrl+Shift+→), arrows and paging keys that repeat while held, and symbols

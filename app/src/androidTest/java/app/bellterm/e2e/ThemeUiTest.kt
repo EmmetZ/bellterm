@@ -7,11 +7,16 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import app.bellterm.BelltermApp
+import app.bellterm.R
 import app.bellterm.data.Settings
 import app.bellterm.data.SettingsStore
 import app.bellterm.data.ThemeMode
@@ -92,6 +97,23 @@ class ThemeUiTest {
             assertEquals(belltermColorScheme(true).background.toArgb(), (compose.activity.window.decorView.background as ColorDrawable).color)
             assertEquals("github-light", TerminalSchemes.forSettings(app.settings.settings.value, false).id)
         }
+    }
+
+    @Test
+    fun themeControlsChangeOnlyTheirOwnPreference() {
+        compose.onNodeWithTag("action:more").performClick()
+        compose.onNodeWithText(app.getString(R.string.settings)).performClick()
+        compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("app_theme"))
+        compose.onNode(hasTestTag("segment:${app.getString(R.string.theme_dark)}") and hasAnyAncestor(hasTestTag("app_theme"))).performClick()
+        compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("terminal_theme"))
+        compose.onNode(hasTestTag("segment:${app.getString(R.string.theme_light)}") and hasAnyAncestor(hasTestTag("terminal_theme"))).performClick()
+        compose.runOnIdle {
+            assertEquals(ThemeMode.Dark, app.settings.settings.value.themeMode)
+            assertEquals(ThemeMode.Light, app.settings.settings.value.terminalThemeMode)
+        }
+        compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("app_theme"))
+        compose.onNode(hasTestTag("segment:${app.getString(R.string.theme_system)}") and hasAnyAncestor(hasTestTag("app_theme"))).performClick()
+        compose.runOnIdle { assertEquals(ThemeMode.Light, app.settings.settings.value.terminalThemeMode) }
     }
 
     @Test

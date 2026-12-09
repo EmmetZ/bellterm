@@ -5,25 +5,15 @@ import android.content.ClipboardManager
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,11 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -50,7 +36,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -85,16 +70,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.bellterm.BelltermApp
@@ -104,7 +85,6 @@ import app.bellterm.core.Connection
 import app.bellterm.core.Machine
 import app.bellterm.core.Native
 import app.bellterm.core.RenderFrame
-import app.bellterm.core.Tab
 import app.bellterm.data.AuthMethod
 import app.bellterm.data.Node
 import app.bellterm.ui.components.AuthPromptDialog
@@ -112,7 +92,6 @@ import app.bellterm.ui.components.PasswordsDialog
 import app.bellterm.ui.glass.GlassButton
 import app.bellterm.ui.glass.GlassIconButton
 import app.bellterm.ui.glass.GlassMenu
-import app.bellterm.ui.glass.GlassMenuItem
 import app.bellterm.ui.glass.GlassSnackbarHost
 import app.bellterm.ui.glass.GroupShape
 import app.bellterm.ui.glass.IconBadge
@@ -309,44 +288,25 @@ fun SessionScreen(
                 )
                 CompositionLocalProvider(LocalGlassBackdrop provides chrome) {
                     Column(Modifier.statusBarsPadding()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        SessionToolbar(
+                            title = workspace?.label ?: node.title,
+                            state = state,
+                            tabs = tabs,
+                            selectedId = tab?.id,
+                            accent = accent,
+                            dark = dark,
+                            onDrawer = { terminal?.hideKeyboard(); scope.launch { drawer.open() } },
+                            onTab = { connection.focusTab(it) },
+                            onNewTab = { workspace?.let { prompt = Prompt.NewTab(it.id) } },
+                            onRename = { prompt = Prompt.RenameTab(it.id, it.label) },
+                            onClose = { prompt = Prompt.CloseTab(it.id, it.label) },
                         ) {
-                            GlassIconButton(
-                                Icons.Default.Menu,
-                                stringResource(R.string.workspaces),
-                                onClick = { terminal?.hideKeyboard(); scope.launch { drawer.open() } },
-                                modifier = Modifier.testTag("session:drawer"),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ConnectionDot(state)
-                                    Text(
-                                        workspace?.label ?: node.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.testTag("session:title"),
-                                    )
-                                }
-                                val detail = listOfNotNull(workspace?.branch, view?.panes?.firstOrNull { it.id == focusedPane }?.cwd)
-                                Text(
-                                    detail.joinToString(" · ").ifEmpty { node.destination },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                             Box {
                                 GlassIconButton(
                                     Icons.Default.MoreVert,
                                     stringResource(R.string.more),
                                     onClick = { menu = true },
+                                    size = 48.dp,
                                     modifier = Modifier.testTag("session:more"),
                                 )
                                 SessionMenu(
@@ -365,18 +325,6 @@ fun SessionScreen(
                                     onDisconnect = { app.disconnect(node.id); onLeave() },
                                 )
                             }
-                        }
-                        if (tabs.isNotEmpty()) {
-                            TabStrip(
-                                tabs = tabs,
-                                selectedId = tab?.id,
-                                accent = accent,
-                                dark = dark,
-                                onTab = { connection.focusTab(it) },
-                                onNewTab = { workspace?.let { prompt = Prompt.NewTab(it.id) } },
-                                onRename = { prompt = Prompt.RenameTab(it.id, it.label) },
-                                onClose = { prompt = Prompt.CloseTab(it.id, it.label) },
-                            )
                         }
                     }
                 }
@@ -581,118 +529,6 @@ private fun SessionMenu(
         divider()
         item(R.string.nodes, Icons.Default.Home) { onLeave() }
         item(R.string.disconnect, Icons.AutoMirrored.Filled.ExitToApp, destructive = true) { onDisconnect() }
-    }
-}
-
-/** A dot for the connection: green attached, pulsing blue while connecting, red otherwise. */
-@Composable
-private fun ConnectionDot(state: Connection.State) {
-    val color = when (state) {
-        is Connection.State.Connected -> AgentStatus.Done.color()
-        is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
-        else -> MaterialTheme.colorScheme.error
-    }
-    val pulse = if (state is Connection.State.Connecting || state is Connection.State.SettingUp) {
-        rememberInfiniteTransition(label = "pulse").animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-            label = "alpha",
-        ).value
-    } else {
-        1f
-    }
-    Box(
-        Modifier
-            .size(9.dp)
-            .graphicsLayer { alpha = pulse }
-            .clip(CircleShape)
-            .background(color)
-            .testTag("session:state:" + state::class.simpleName),
-    )
-}
-
-/**
- * The focused workspace's tabs as pills in a glass track; the chosen one wears
- * the node's colour. A long press offers renaming or closing that tab.
- */
-@Composable
-private fun TabStrip(
-    tabs: List<Tab>,
-    selectedId: String?,
-    accent: Color,
-    dark: Boolean,
-    onTab: (String) -> Unit,
-    onNewTab: () -> Unit,
-    onRename: (Tab) -> Unit,
-    onClose: (Tab) -> Unit,
-) {
-    val list = rememberLazyListState()
-    val haptics = LocalHapticFeedback.current
-    val selected = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-    LaunchedEffect(selected, tabs.size) { list.animateScrollToItem(selected) }
-    val accentText = if (dark) lerp(accent, Color.White, 0.35f) else lerp(accent, Color.Black, 0.2f)
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        LazyRow(
-            state = list,
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .glass(CircleShape, highlight = LocalGlassStyle.current.smallHighlight)
-                .padding(3.dp)
-                .testTag("session:tabs"),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
-                val chosen = t.id == selectedId
-                val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.3f else 0.18f) else Color.Transparent, label = "tab")
-                val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    Row(
-                        Modifier
-                            .fillMaxHeight()
-                            .widthIn(min = 52.dp)
-                            .clip(CircleShape)
-                            .background(fill)
-                            .combinedClickable(
-                                role = Role.Tab,
-                                onClick = { onTab(t.id) },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menu = true
-                                },
-                                onLongClickLabel = stringResource(R.string.more),
-                            )
-                            .padding(horizontal = 14.dp)
-                            .testTag("tab:${t.label}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    ) {
-                        if (t.status != AgentStatus.Unknown) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(t.status.color()))
-                        }
-                        Text(
-                            t.label,
-                            color = text,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
-                        GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
-                    }
-                }
-            }
-        }
-        GlassIconButton(Icons.Default.Add, stringResource(R.string.new_tab), onClick = onNewTab, size = 40.dp, modifier = Modifier.testTag("session:new_tab"))
     }
 }
 
