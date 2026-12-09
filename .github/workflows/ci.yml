@@ -37,6 +37,13 @@ jobs:
         with:
           version: 0.15.2
 
+      - name: Regenerate cached compiler archives
+        run: |
+          # A cancelled run may have saved an unfinished native archive.
+          # Keep downloaded packages while regenerating compiled objects.
+          rm -rf "$ZIG_GLOBAL_CACHE_DIR/o" "$ZIG_GLOBAL_CACHE_DIR/h"
+          df -h .
+
       - name: Install the NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
@@ -310,3 +317,56 @@ jobs:
         if: failure()
         shell: powershell
         run: Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
+
+  theme-regressions:
+    name: Theme regression tests (API ${{ matrix.api }})
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bellterm-apks
+          path: apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator script
+        run: |
+          cat > "$RUNNER_TEMP/theme-tests.sh" <<'SCRIPT'
+          set -eu
+          trap 'adb pull /sdcard/Android/data/app.bellterm/files/theme-regressions "$RUNNER_TEMP/screens" || true' EXIT
+          adb shell cmd uimode night no
+          adb install -r -g apks/debug/app-debug.apk
+          adb install -r -g apks/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r -e class app.bellterm.e2e.ThemeUiTest,app.bellterm.e2e.SessionToolbarUiTest app.bellterm.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/instrument.log"
+          cat "$RUNNER_TEMP/instrument.log"
+          grep -q '^OK (5 tests)' "$RUNNER_TEMP/instrument.log"
+          ! grep -q 'INSTRUMENTATION_STATUS_CODE: -4' "$RUNNER_TEMP/instrument.log"
+          SCRIPT
+
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          script: bash "$RUNNER_TEMP/theme-tests.sh"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: theme-regressions-api-${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/screens
+            ${{ runner.temp }}/instrument.log
+          if-no-files-found: warn
+          retention-days: 30

@@ -12,22 +12,18 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        // A personal build installs alongside upstream and cannot replace its
-        // signed APK or consume its official update feed.
-        val fork = providers.gradleProperty("bellterm.fork").map(String::toBoolean).getOrElse(false)
-        applicationId = if (fork) "app.bellterm.themes" else "app.bellterm"
-        manifestPlaceholders["appLabel"] = if (fork) "Bellterm Themes" else "@string/app_name"
+        applicationId = "app.bellterm"
         // libghostty-vt's Zig code uses ELF thread-local storage, which Android's
         // loader supports from API 29; older releases refuse the library.
         minSdk = 29
         targetSdk = 36
         versionCode = 10104
-        versionName = if (fork) "1.1.4-themes.1" else "1.1.4"
+        versionName = "1.1.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google Play does not allow an app to update itself outside Play, so
         // the Play bundle (-Pbellterm.play=true) leaves out the update check.
         val play = providers.gradleProperty("bellterm.play").map(String::toBoolean).getOrElse(false)
-        buildConfigField("boolean", "UPDATE_CHECK", (!play && !fork).toString())
+        buildConfigField("boolean", "UPDATE_CHECK", (!play).toString())
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

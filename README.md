@@ -200,12 +200,6 @@ flowchart LR
 
 ## Building
 
-This fork's **Personal APK** workflow builds an installable, minified APK as
-**Bellterm Themes** (`app.bellterm.themes`), alongside the official app with
-separate settings and keys. Official update checks are disabled for that build.
-The workflow also runs JVM tests and theme regression tests on Android 10 and
-15 emulators. To build the same variant locally, use
-`./gradlew -Pbellterm.fork=true assembleRelease`.
 
 Requirements: JDK 17, the Android SDK (platform 35) and NDK 27.2.12479018,
 Rust with the `aarch64-linux-android` and `x86_64-linux-android` targets,
