@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 60
     env:
       NDK_VERSION: 27.2.12479018
+      # Exercise the same Ghostty optimization mode as the shipped APK.
+      LIBGHOSTTY_VT_SYS_OPTIMIZE: ReleaseFast
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,6 +33,15 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.15.2
+
+      - name: Prepare native build space and cache
+        run: |
+          df -h .
+          sudo rm -rf /usr/share/dotnet /usr/local/swift
+          # Interrupted runs can save unfinished compiler archives. Retain
+          # downloaded packages, but regenerate the compiled cache objects.
+          rm -rf "$ZIG_GLOBAL_CACHE_DIR/o" "$ZIG_GLOBAL_CACHE_DIR/h"
+          df -h .
 
       - name: Install the NDK
         run: |
