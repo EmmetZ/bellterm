@@ -1,5 +1,6 @@
 package app.bellterm.e2e
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -9,14 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +32,7 @@ import app.bellterm.core.Tab
 import app.bellterm.ui.glass.GlassIconButton
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -69,6 +74,11 @@ class SessionToolbarUiTest {
         }
         compose.onNodeWithTag("session:title").assertHeightIsEqualTo(56.dp)
         compose.onNodeWithTag("tab:${labels[0]}").assertHeightIsEqualTo(48.dp).assertIsSelected()
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val folder = File(context.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
+        File(folder, "compact-toolbar-320dp.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
         compose.onNodeWithTag("session:tabs").performScrollToNode(hasTestTag("tab:Tab 12"))
         compose.onNodeWithTag("tab:Tab 12").performClick()
         compose.onNodeWithTag("tab:Tab 12").assertIsSelected().assertIsDisplayed()
@@ -83,7 +93,6 @@ class SessionToolbarUiTest {
         }
         compose.onNodeWithTag("tab:Tab 12").performTouchInput { longClick() }
         // The tab's own actions still apply to that tab after scrolling.
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithText(context.getString(app.bellterm.R.string.rename_tab)).performClick()
         compose.runOnIdle { assertEquals("12", renamed) }
         compose.onNodeWithTag("tab:Tab 12").performTouchInput { longClick() }

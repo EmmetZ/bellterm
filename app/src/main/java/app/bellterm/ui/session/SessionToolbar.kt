@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,58 +174,62 @@ private fun TabStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        LazyRow(
-            state = list,
-            modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .glass(CircleShape, highlight = LocalGlassStyle.current.smallHighlight)
-                .padding(horizontal = 3.dp)
-                .testTag("session:tabs"),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
-                val chosen = t.id == selectedId
-                val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.3f else 0.18f) else Color.Transparent, label = "tab")
-                val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    Row(
-                        Modifier
-                            .fillMaxHeight()
-                            .widthIn(min = 64.dp, max = 168.dp)
-                            .clip(CircleShape)
-                            .background(fill)
-                            .semantics { this.selected = chosen }
-                            .combinedClickable(
-                                role = Role.Tab,
-                                onClick = { onTab(t.id) },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menu = true
-                                },
-                                onLongClickLabel = stringResource(R.string.more),
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // Keep even a long selected tab wholly inside the scroll viewport.
+            val tabWidth = minOf(168.dp, (maxWidth - 6.dp).coerceAtLeast(1.dp))
+            LazyRow(
+                state = list,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .glass(CircleShape, highlight = LocalGlassStyle.current.smallHighlight)
+                    .padding(horizontal = 3.dp)
+                    .testTag("session:tabs"),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
+                    val chosen = t.id == selectedId
+                    val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.3f else 0.18f) else Color.Transparent, label = "tab")
+                    val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        Row(
+                            Modifier
+                                .fillMaxHeight()
+                                .widthIn(min = minOf(64.dp, tabWidth), max = tabWidth)
+                                .clip(CircleShape)
+                                .background(fill)
+                                .semantics { this.selected = chosen }
+                                .combinedClickable(
+                                    role = Role.Tab,
+                                    onClick = { onTab(t.id) },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        menu = true
+                                    },
+                                    onLongClickLabel = stringResource(R.string.more),
+                                )
+                                .padding(horizontal = 14.dp)
+                                .testTag("tab:${t.label}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        ) {
+                            if (t.status != AgentStatus.Unknown) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(t.status.color()))
+                            }
+                            Text(
+                                t.label,
+                                color = text,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            .padding(horizontal = 14.dp)
-                            .testTag("tab:${t.label}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    ) {
-                        if (t.status != AgentStatus.Unknown) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(t.status.color()))
                         }
-                        Text(
-                            t.label,
-                            color = text,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
-                        GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
+                        GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
+                            GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
+                        }
                     }
                 }
             }
@@ -232,4 +237,3 @@ private fun TabStrip(
         GlassIconButton(Icons.Default.Add, stringResource(R.string.new_tab), onClick = onNewTab, size = 48.dp, modifier = Modifier.testTag("session:new_tab"))
     }
 }
-
