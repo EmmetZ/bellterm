@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -106,9 +105,9 @@ fun ExtraKeysRow(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 6.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             for (key in keys) {
                 val active = key is ExtraKey.Modifier && latched and key.meta != 0
@@ -118,17 +117,16 @@ fun ExtraKeysRow(
                     when {
                         active -> accent
                         down -> onSurface.copy(alpha = 0.16f)
-                        else -> onSurface.copy(alpha = 0.07f)
+                        else -> Color.Transparent
                     },
                     label = "keyFill",
                 )
                 val base = Modifier
                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .height(40.dp)
-                    .widthIn(min = 46.dp)
+                    .height(36.dp)
+                    .widthIn(min = 38.dp)
                     .clip(KeyShape)
                     .background(fill)
-                    .border(0.5.dp, onSurface.copy(alpha = if (active) 0f else 0.08f), KeyShape)
                     .testTag("key:${key.label}")
                 val gesture = when (key) {
                     is ExtraKey.Key -> if (key.repeats) {
@@ -160,12 +158,12 @@ fun ExtraKeysRow(
                     }
                     is ExtraKey.Action -> base.press({ down = it }) { key.run() }
                 }
-                Box(gesture.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Box(gesture.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     Text(
                         key.label,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = if (active) (if (accent.luminance() > 0.5f) Color(0xFF10151C) else Color.White) else onSurface,
                     )
                 }
@@ -174,7 +172,7 @@ fun ExtraKeysRow(
     }
 }
 
-private val KeyShape = RoundedCornerShape(12.dp)
+private val KeyShape = RoundedCornerShape(6.dp)
 
 /** A tap that reports press state, for the cap's shrink, without a ripple. */
 private fun Modifier.press(onPressed: (Boolean) -> Unit, onTap: () -> Unit): Modifier = pointerInput(onTap) {

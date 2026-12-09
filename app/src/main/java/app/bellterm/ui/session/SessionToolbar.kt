@@ -8,11 +8,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,12 +23,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -56,14 +60,12 @@ import app.bellterm.R
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
-import app.bellterm.ui.glass.GlassIconButton
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassMenuItem
-import app.bellterm.ui.glass.LocalGlassStyle
-import app.bellterm.ui.glass.glass
+import app.bellterm.ui.glass.pressScale
 import app.bellterm.ui.theme.color
 
-/** One toolbar leaves the terminal more height without shrinking tab targets. */
+/** A compact session strip with larger hit areas around its smaller controls. */
 @Composable
 internal fun SessionToolbar(
     title: String,
@@ -80,17 +82,16 @@ internal fun SessionToolbar(
     actions: @Composable () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)
+        Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 2.dp)
             .testTag("session:title").semantics { contentDescription = title },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box {
-            GlassIconButton(
+            SessionIconButton(
                 Icons.Default.Menu,
                 "${stringResource(R.string.workspaces)} · $title",
                 onClick = onDrawer,
-                size = 48.dp,
                 modifier = Modifier.testTag("session:drawer"),
             )
             Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) { ConnectionDot(state) }
@@ -99,7 +100,7 @@ internal fun SessionToolbar(
             Text(
                 title,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -117,6 +118,31 @@ internal fun SessionToolbar(
             )
         }
         actions()
+    }
+}
+
+/** Flat, compact controls retain a 40 dp hit area around their 32 dp face. */
+@Composable
+internal fun SessionIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier.size(40.dp).pressScale(interaction, 0.92f)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
@@ -140,7 +166,7 @@ private fun ConnectionDot(state: Connection.State) {
     }
     Box(
         Modifier
-            .size(9.dp)
+            .size(6.dp)
             .graphicsLayer { alpha = pulse }
             .clip(CircleShape)
             .background(color)
@@ -149,7 +175,7 @@ private fun ConnectionDot(state: Connection.State) {
 }
 
 /**
- * The focused workspace's tabs as pills in a glass track; the chosen one wears
+ * The focused workspace's tabs as compact rounded rectangles; the chosen one wears
  * the node's colour. A long press offers renaming or closing that tab.
  */
 @Composable
@@ -172,55 +198,53 @@ private fun TabStrip(
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            // Keep even a long selected tab wholly inside the scroll viewport.
-            val tabWidth = minOf(168.dp, (maxWidth - 6.dp).coerceAtLeast(1.dp))
+            val tabWidth = minOf(144.dp, (maxWidth - 4.dp).coerceAtLeast(1.dp))
             LazyRow(
                 state = list,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .glass(CircleShape, highlight = LocalGlassStyle.current.smallHighlight)
-                    .padding(horizontal = 3.dp)
-                    .testTag("session:tabs"),
+                modifier = Modifier.fillMaxWidth().height(40.dp)
+                    .padding(horizontal = 2.dp).testTag("session:tabs"),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
                     val chosen = t.id == selectedId
-                    val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.3f else 0.18f) else Color.Transparent, label = "tab")
+                    val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.22f else 0.12f) else Color.Transparent, label = "tab")
                     val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
                     var menu by remember { mutableStateOf(false) }
-                    Box {
+                    Box(
+                        Modifier.height(40.dp)
+                            .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
+                            .clip(RoundedCornerShape(8.dp))
+                            .semantics { this.selected = chosen }
+                            .combinedClickable(
+                                role = Role.Tab,
+                                onClick = { onTab(t.id) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    menu = true
+                                },
+                                onLongClickLabel = stringResource(R.string.more),
+                            )
+                            .testTag("tab:${t.label}"),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Row(
-                            Modifier
-                                .fillMaxHeight()
-                                .widthIn(min = minOf(64.dp, tabWidth), max = tabWidth)
-                                .clip(CircleShape)
-                                .background(fill)
-                                .semantics { this.selected = chosen }
-                                .combinedClickable(
-                                    role = Role.Tab,
-                                    onClick = { onTab(t.id) },
-                                    onLongClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        menu = true
-                                    },
-                                    onLongClickLabel = stringResource(R.string.more),
-                                )
-                                .padding(horizontal = 14.dp)
-                                .testTag("tab:${t.label}"),
+                            Modifier.height(32.dp)
+                                .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
+                                .clip(RoundedCornerShape(8.dp)).background(fill)
+                                .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                         ) {
                             if (t.status != AgentStatus.Unknown) {
-                                Box(Modifier.size(7.dp).clip(CircleShape).background(t.status.color()))
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(t.status.color()))
                             }
                             Text(
                                 t.label,
                                 color = text,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -234,6 +258,6 @@ private fun TabStrip(
                 }
             }
         }
-        GlassIconButton(Icons.Default.Add, stringResource(R.string.new_tab), onClick = onNewTab, size = 48.dp, modifier = Modifier.testTag("session:new_tab"))
+        SessionIconButton(Icons.Default.Add, stringResource(R.string.new_tab), onClick = onNewTab, modifier = Modifier.testTag("session:new_tab"))
     }
 }

@@ -69,7 +69,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -90,7 +89,6 @@ import app.bellterm.data.Node
 import app.bellterm.ui.components.AuthPromptDialog
 import app.bellterm.ui.components.PasswordsDialog
 import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassIconButton
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassSnackbarHost
 import app.bellterm.ui.glass.GroupShape
@@ -105,6 +103,7 @@ import app.bellterm.ui.terminal.TerminalTypefaces
 import app.bellterm.ui.terminal.TerminalView
 import app.bellterm.ui.theme.NodeColors
 import app.bellterm.ui.theme.TerminalSchemes
+import app.bellterm.ui.theme.TerminalSessionTheme
 import app.bellterm.ui.theme.color
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +131,6 @@ fun SessionScreen(
     app: BelltermApp,
     connection: Connection,
     focusPane: String?,
-    dark: Boolean,
     onLeave: () -> Unit,
     /** Opens another node's session, such as a machine from the drawer. */
     onOpen: (Node) -> Unit,
@@ -157,6 +155,7 @@ fun SessionScreen(
     // selected tab, and the terminal cursor.
     val accent = NodeColors.of(node.color)
     val scheme = TerminalSchemes.forSettings(settings, isSystemInDarkTheme()).withCursor(accent)
+    val dark = scheme.dark
     // Spelled out rather than produceState, whose lint check misses this assignment.
     var typefaces by remember { mutableStateOf<TerminalTypefaces?>(null) }
     LaunchedEffect(settings.font, fontChanges) { typefaces = app.fonts.typefaces(settings.font) }
@@ -247,175 +246,174 @@ fun SessionScreen(
     val tab = view?.tab
     val focusedPane = frame?.panes?.firstOrNull { it.focused }?.id ?: view?.focusedPane
 
-    val chromeColor = MaterialTheme.colorScheme.background
+    val chromeColor = Color(0xff000000 or scheme.background)
     val chrome = rememberLayerBackdrop()
 
-    ModalNavigationDrawer(
-        drawerState = drawer,
-        gesturesEnabled = drawer.isOpen,
-        scrimColor = Color.Black.copy(alpha = 0.4f),
-        drawerContent = {
-            SessionDrawer(
-                node = node,
-                view = view,
-                state = state,
-                accent = accent,
-                onWorkspace = { connection.focusWorkspace(it.id); scope.launch { drawer.close() } },
-                onAgent = { connection.focusPane(it.pane); scope.launch { drawer.close() } },
-                onNewWorkspace = { connection.newWorkspace(workspace?.id); scope.launch { drawer.close() } },
-                onRenameWorkspace = { prompt = Prompt.RenameWorkspace(it.id, it.label) },
-                onCloseWorkspace = { prompt = Prompt.CloseWorkspace(it.id, it.label) },
-                machines = machineRows,
-                onMachine = { row ->
-                    scope.launch { drawer.close() }
-                    val h = host ?: return@SessionDrawer
-                    if (!row.current) {
-                        onOpen(if (row.key == h.id) h else app.nodes.machine(h, row.label, row.target, row.session))
-                    }
-                },
-            )
-        },
-    ) {
-        Column(Modifier.fillMaxSize().background(chromeColor).imePadding()) {
-            // A flat wash of the node's colour behind the header, lent to the glass controls on it.
-            val headerColor = accent.copy(alpha = if (dark) 0.14f else 0.1f).compositeOver(chromeColor)
-            Box {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .captureBackdrop(chrome)
-                        .background(headerColor),
+    TerminalSessionTheme(scheme) {
+        ModalNavigationDrawer(
+            drawerState = drawer,
+            gesturesEnabled = drawer.isOpen,
+            scrimColor = Color.Black.copy(alpha = 0.4f),
+            drawerContent = {
+                SessionDrawer(
+                    node = node,
+                    view = view,
+                    state = state,
+                    accent = accent,
+                    onWorkspace = { connection.focusWorkspace(it.id); scope.launch { drawer.close() } },
+                    onAgent = { connection.focusPane(it.pane); scope.launch { drawer.close() } },
+                    onNewWorkspace = { connection.newWorkspace(workspace?.id); scope.launch { drawer.close() } },
+                    onRenameWorkspace = { prompt = Prompt.RenameWorkspace(it.id, it.label) },
+                    onCloseWorkspace = { prompt = Prompt.CloseWorkspace(it.id, it.label) },
+                    machines = machineRows,
+                    onMachine = { row ->
+                        scope.launch { drawer.close() }
+                        val h = host ?: return@SessionDrawer
+                        if (!row.current) {
+                            onOpen(if (row.key == h.id) h else app.nodes.machine(h, row.label, row.target, row.session))
+                        }
+                    },
                 )
-                CompositionLocalProvider(LocalGlassBackdrop provides chrome) {
-                    Column(Modifier.statusBarsPadding()) {
-                        SessionToolbar(
-                            title = workspace?.label ?: node.title,
-                            state = state,
-                            tabs = tabs,
-                            selectedId = tab?.id,
-                            accent = accent,
-                            dark = dark,
-                            onDrawer = { terminal?.hideKeyboard(); scope.launch { drawer.open() } },
-                            onTab = { connection.focusTab(it) },
-                            onNewTab = { workspace?.let { prompt = Prompt.NewTab(it.id) } },
-                            onRename = { prompt = Prompt.RenameTab(it.id, it.label) },
-                            onClose = { prompt = Prompt.CloseTab(it.id, it.label) },
-                        ) {
-                            Box {
-                                GlassIconButton(
-                                    Icons.Default.MoreVert,
-                                    stringResource(R.string.more),
-                                    onClick = { menu = true },
-                                    size = 48.dp,
-                                    modifier = Modifier.testTag("session:more"),
-                                )
-                                SessionMenu(
-                                    expanded = menu,
-                                    onDismiss = { menu = false },
-                                    connection = connection,
-                                    workspaceId = workspace?.id,
-                                    workspaceLabel = workspace?.label,
-                                    tabId = tab?.id,
-                                    tabLabel = tab?.label,
-                                    pane = focusedPane,
-                                    zoomed = tab?.zoomed == true,
-                                    onPrompt = { prompt = it },
-                                    onPaste = { pasteClipboard(context, connection, focusedPane) },
-                                    onLeave = onLeave,
-                                    onDisconnect = { app.disconnect(node.id); onLeave() },
-                                )
+            },
+        ) {
+            Column(Modifier.fillMaxSize().background(chromeColor).imePadding()) {
+                Box {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .captureBackdrop(chrome)
+                            .background(chromeColor),
+                    )
+                    CompositionLocalProvider(LocalGlassBackdrop provides chrome) {
+                        Column(Modifier.statusBarsPadding()) {
+                            SessionToolbar(
+                                title = workspace?.label ?: node.title,
+                                state = state,
+                                tabs = tabs,
+                                selectedId = tab?.id,
+                                accent = accent,
+                                dark = dark,
+                                onDrawer = { terminal?.hideKeyboard(); scope.launch { drawer.open() } },
+                                onTab = { connection.focusTab(it) },
+                                onNewTab = { workspace?.let { prompt = Prompt.NewTab(it.id) } },
+                                onRename = { prompt = Prompt.RenameTab(it.id, it.label) },
+                                onClose = { prompt = Prompt.CloseTab(it.id, it.label) },
+                            ) {
+                                Box {
+                                    SessionIconButton(
+                                        Icons.Default.MoreVert,
+                                        stringResource(R.string.more),
+                                        onClick = { menu = true },
+                                        modifier = Modifier.testTag("session:more"),
+                                    )
+                                    SessionMenu(
+                                        expanded = menu,
+                                        onDismiss = { menu = false },
+                                        connection = connection,
+                                        workspaceId = workspace?.id,
+                                        workspaceLabel = workspace?.label,
+                                        tabId = tab?.id,
+                                        tabLabel = tab?.label,
+                                        pane = focusedPane,
+                                        zoomed = tab?.zoomed == true,
+                                        onPrompt = { prompt = it },
+                                        onPaste = { pasteClipboard(context, connection, focusedPane) },
+                                        onLeave = onLeave,
+                                        onDisconnect = { app.disconnect(node.id); onLeave() },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(accent.copy(alpha = 0.6f)),
-            )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                // A reconnect is a new Connection: rebuild the view so its
-                // listener never feeds a closed one.
-                key(connection) {
-                    AndroidView(
-                        // TerminalView fills its canvas with drawColor; unclipped it would paint over the header.
-                        modifier = Modifier.fillMaxSize().clipToBounds().testTag("terminal"),
-                        factory = { ctx ->
-                            TerminalView(ctx).also { view ->
-                                view.emptyBackground = (0xff000000 or scheme.background).toInt()
-                                view.fontSizeSp = app.settings.settings.value.fontSize
-                                typefaces?.let(view::setTypefaces)
-                                view.listener = terminalListener(app, connection, view) { latched = it }
-                                terminal = view
-                            }
-                        },
-                        update = { view ->
-                            view.emptyBackground = (0xff000000 or scheme.background).toInt()
-                            view.latchedMeta = latched
-                            view.frame = frame
-                        },
-                    )
-                }
-                if (state is Connection.State.Connecting) {
-                    LinearProgressIndicator(
-                        Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
-                        color = accent,
-                        trackColor = Color.Transparent,
-                    )
-                }
-                // The node behind a rejected sign-in, so its password can be asked again.
-                val rejected = (state as? Connection.State.AuthRejected)?.let { rejection ->
-                    app.nodes.route(app.nodes.get(node.id) ?: node).getOrNull()?.getOrNull(rejection.hop)
-                }
-                StateCard(
-                    state = state,
-                    accent = accent,
-                    rejectedPassword = rejected?.auth == AuthMethod.Password,
-                    onRetry = ::retry,
-                    onSignIn = { rejected?.let { askPasswords = listOf(it) } },
-                    onTrust = { trusted ->
-                        app.nodes.trust(trusted.host, trusted.fingerprint)
-                        retry()
-                    },
-                    onSetup = ::setupHerdr,
-                    onLeave = { app.disconnect(node.id); onLeave() },
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(accent.copy(alpha = 0.6f)),
                 )
-                GlassSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // A reconnect is a new Connection: rebuild the view so its
+                    // listener never feeds a closed one.
+                    key(connection) {
+                        AndroidView(
+                            // TerminalView fills its canvas with drawColor; unclipped it would paint over the header.
+                            modifier = Modifier.fillMaxSize().clipToBounds().testTag("terminal"),
+                            factory = { ctx ->
+                                TerminalView(ctx).also { view ->
+                                    view.emptyBackground = (0xff000000 or scheme.background).toInt()
+                                    view.fontSizeSp = app.settings.settings.value.fontSize
+                                    typefaces?.let(view::setTypefaces)
+                                    view.listener = terminalListener(app, connection, view) { latched = it }
+                                    terminal = view
+                                }
+                            },
+                            update = { view ->
+                                view.emptyBackground = (0xff000000 or scheme.background).toInt()
+                                view.latchedMeta = latched
+                                view.frame = frame
+                            },
+                        )
+                    }
+                    if (state is Connection.State.Connecting) {
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
+                            color = accent,
+                            trackColor = Color.Transparent,
+                        )
+                    }
+                    // The node behind a rejected sign-in, so its password can be asked again.
+                    val rejected = (state as? Connection.State.AuthRejected)?.let { rejection ->
+                        app.nodes.route(app.nodes.get(node.id) ?: node).getOrNull()?.getOrNull(rejection.hop)
+                    }
+                    StateCard(
+                        state = state,
+                        accent = accent,
+                        rejectedPassword = rejected?.auth == AuthMethod.Password,
+                        onRetry = ::retry,
+                        onSignIn = { rejected?.let { askPasswords = listOf(it) } },
+                        onTrust = { trusted ->
+                            app.nodes.trust(trusted.host, trusted.fingerprint)
+                            retry()
+                        },
+                        onSetup = ::setupHerdr,
+                        onLeave = { app.disconnect(node.id); onLeave() },
+                    )
+                    GlassSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                }
+                ExtraKeysRow(
+                    keys = DefaultExtraKeys,
+                    latched = latched,
+                    accent = accent,
+                    background = chromeColor,
+                    onLatch = { latched = it; terminal?.latchedMeta = it },
+                    onKey = { code, repeat -> terminal?.sendKey(code, 0, 0, repeat) },
+                    onText = { connection.text(focusedPane, it) },
+                    modifier = Modifier.navigationBarsPadding(),
+                )
             }
-            ExtraKeysRow(
-                keys = DefaultExtraKeys,
-                latched = latched,
-                accent = accent,
-                background = chromeColor,
-                onLatch = { latched = it; terminal?.latchedMeta = it },
-                onKey = { code, repeat -> terminal?.sendKey(code, 0, 0, repeat) },
-                onText = { connection.text(focusedPane, it) },
-                modifier = Modifier.navigationBarsPadding(),
+        }
+
+        prompt?.let { current ->
+            PromptDialog(current, connection) { prompt = null }
+        }
+        authPrompt?.let { asked ->
+            AuthPromptDialog(asked, onAnswer = { connection.answerPrompt(asked, it) }, onCancel = { connection.cancelPrompt(asked) })
+        }
+        askPasswords?.let { hops ->
+            PasswordsDialog(
+                hops = hops,
+                onConnect = { secrets, remember ->
+                    askPasswords = null
+                    if (setupAfterPasswords) app.setupHerdr(node, secrets, remember) else app.reconnect(node, secrets, remember)
+                    setupAfterPasswords = false
+                },
+                onDismiss = {
+                    askPasswords = null
+                    setupAfterPasswords = false
+                },
             )
         }
-    }
-
-    prompt?.let { current ->
-        PromptDialog(current, connection) { prompt = null }
-    }
-    authPrompt?.let { asked ->
-        AuthPromptDialog(asked, onAnswer = { connection.answerPrompt(asked, it) }, onCancel = { connection.cancelPrompt(asked) })
-    }
-    askPasswords?.let { hops ->
-        PasswordsDialog(
-            hops = hops,
-            onConnect = { secrets, remember ->
-                askPasswords = null
-                if (setupAfterPasswords) app.setupHerdr(node, secrets, remember) else app.reconnect(node, secrets, remember)
-                setupAfterPasswords = false
-            },
-            onDismiss = {
-                askPasswords = null
-                setupAfterPasswords = false
-            },
-        )
     }
 }
 

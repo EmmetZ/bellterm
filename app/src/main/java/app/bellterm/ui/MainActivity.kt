@@ -51,6 +51,7 @@ import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.settings.SettingsScreen
 import app.bellterm.ui.theme.BelltermTheme
 import app.bellterm.ui.theme.belltermColorScheme
+import app.bellterm.ui.theme.TerminalSchemes
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -70,14 +71,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.settings.settings.collectAsState()
             val dark = settings.themeMode.isDark(isSystemInDarkTheme())
-            // System bar icons follow the app's theme, not the system's, so a
-            // light theme on a dark system keeps dark, readable icons.
-            DisposableEffect(dark) {
-                window.setBackgroundDrawable(ColorDrawable(belltermColorScheme(dark).background.toArgb()))
-                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose {}
-            }
             BelltermTheme(dark = dark) {
                 // Test tags double as resource ids, so UiAutomator end-to-end tests can find them.
                 // Fade/scale transitions expose their parent. Keep this opaque
@@ -121,6 +114,23 @@ class MainActivity : ComponentActivity() {
         var screen by rememberSaveable { mutableStateOf("nodes") }
         var askPasswords by rememberSaveable { mutableStateOf<String?>(null) }
         val connections by app.connections.collectAsState()
+        val preferences by app.settings.settings.collectAsState()
+        val terminalScheme = TerminalSchemes.forSettings(preferences, isSystemInDarkTheme())
+        val inSession = screen.startsWith("session:")
+        val barsDark = if (inSession) terminalScheme.dark else dark
+        val windowBackground = if (inSession) {
+            (0xff000000 or terminalScheme.background).toInt()
+        } else {
+            belltermColorScheme(dark).background.toArgb()
+        }
+        // The status/navigation icons follow the page actually being shown.
+        DisposableEffect(barsDark, windowBackground) {
+            window.setBackgroundDrawable(ColorDrawable(windowBackground))
+            val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { barsDark }
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            onDispose {}
+        }
+
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
         opened.value?.let { (nodeId, _) ->
@@ -175,7 +185,6 @@ class MainActivity : ComponentActivity() {
                             app = app,
                             connection = connection,
                             focusPane = opened.value?.takeIf { it.first == nodeId }?.second,
-                            dark = dark,
                             onLeave = {
                                 opened.value = null
                                 screen = "nodes"

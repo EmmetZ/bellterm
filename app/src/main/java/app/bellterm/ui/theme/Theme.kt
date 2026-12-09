@@ -96,6 +96,23 @@ fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
 
 fun belltermColorScheme(dark: Boolean) = if (dark) DarkScheme else LightScheme
 
+/** Session chrome shares the terminal's palette, independently of the app. */
+@Composable
+fun TerminalSessionTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
+    val background = Color(0xff000000 or scheme.background)
+    val foreground = Color(0xff000000 or scheme.foreground)
+    val colors = belltermColorScheme(scheme.dark).copy(
+        background = background,
+        onBackground = foreground,
+        surface = background,
+        onSurface = foreground,
+        onSurfaceVariant = foreground.copy(alpha = 0.72f),
+    )
+    MaterialTheme(colorScheme = colors) {
+        GlassTheme(dark = scheme.dark, content = content)
+    }
+}
+
 /** The daemon's agent status as a colour, the same on every client. */
 fun AgentStatus.color(): Color = when (this) {
     AgentStatus.Working -> Color(0xFF4C8DF6)

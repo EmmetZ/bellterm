@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
-import app.bellterm.ui.glass.GlassIconButton
+import app.bellterm.ui.session.SessionIconButton
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
 import java.io.File
@@ -69,13 +69,13 @@ class SessionToolbarUiTest {
                         onRename = { renamed = it.id },
                         onClose = { closed = it.id },
                     ) {
-                        GlassIconButton(Icons.Default.MoreVert, "More", { menus++ }, size = 48.dp, modifier = Modifier.testTag("session:more"))
+                        SessionIconButton(Icons.Default.MoreVert, "More", { menus++ }, modifier = Modifier.testTag("session:more"))
                     }
                 }
             }
         }
-        compose.onNodeWithTag("session:title").assertHeightIsEqualTo(56.dp)
-        compose.onNodeWithTag("tab:${labels[0]}").assertHeightIsEqualTo(48.dp).assertIsSelected()
+        compose.onNodeWithTag("session:title").assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag("tab:${labels[0]}").assertHeightIsEqualTo(40.dp).assertIsSelected()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val folder = File(context.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
         File(folder, "compact-toolbar-320dp.png").outputStream().use {
