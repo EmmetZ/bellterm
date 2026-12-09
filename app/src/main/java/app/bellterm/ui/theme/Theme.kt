@@ -89,10 +89,12 @@ private val BelltermTypography = Typography().let { base ->
 
 @Composable
 fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, shapes = BelltermShapes, typography = BelltermTypography) {
+    MaterialTheme(colorScheme = belltermColorScheme(dark), shapes = BelltermShapes, typography = BelltermTypography) {
         GlassTheme(dark = dark, content = content)
     }
 }
+
+fun belltermColorScheme(dark: Boolean) = if (dark) DarkScheme else LightScheme
 
 /** The daemon's agent status as a colour, the same on every client. */
 fun AgentStatus.color(): Color = when (this) {

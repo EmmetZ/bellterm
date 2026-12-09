@@ -1,0 +1,111 @@
+package app.bellterm.e2e
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import app.bellterm.BelltermApp
+import app.bellterm.data.Settings
+import app.bellterm.data.SettingsStore
+import app.bellterm.data.ThemeMode
+import app.bellterm.ui.MainActivity
+import app.bellterm.ui.terminal.TerminalView
+import app.bellterm.ui.theme.TerminalSchemes
+import app.bellterm.ui.theme.belltermColorScheme
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class ThemeUiTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+    private val app get() = compose.activity.application as BelltermApp
+    private lateinit var before: Settings
+
+    @Before
+    fun saveSettings() {
+        before = app.settings.settings.value
+    }
+
+    @After
+    fun restoreSettings() {
+        compose.mainClock.autoAdvance = true
+        compose.runOnUiThread { app.settings.update { before } }
+    }
+
+    @Test
+    fun navigationHasAnOpaqueThemedBackgroundThroughoutEveryFrame() {
+        for (dark in listOf(true, false)) {
+            val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
+            compose.runOnUiThread { app.settings.update { it.copy(themeMode = mode) } }
+            compose.waitForIdle()
+            val expected = belltermColorScheme(dark).background.toArgb()
+            compose.runOnUiThread {
+                assertEquals(expected, (compose.activity.window.decorView.background as ColorDrawable).color)
+                // A contrasting window catches regressions in the Compose root
+                // separately from the window-background fix.
+                compose.activity.window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.MAGENTA))
+            }
+            compose.mainClock.autoAdvance = false
+            for (tag in listOf("action:keys", "back")) {
+                compose.onNodeWithTag(tag).performClick()
+                repeat(20) { frame ->
+                    compose.mainClock.advanceTimeByFrame()
+                    compose.waitForIdle()
+                    val image = compose.onRoot().captureToImage()
+                    val pixels = image.toPixelMap()
+                    assertEquals("$mode $tag frame $frame", expected, pixels[0, image.height / 2].toArgb())
+                    if (frame == 5) {
+                        val folder = File(app.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
+                        File(folder, "$mode-${tag.replace(':', '-')}.png").outputStream().use {
+                            image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                }
+            }
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun independentPreferencesSurviveReloadAndActivityRecreation() {
+        compose.runOnUiThread {
+            app.settings.update { it.copy(themeMode = ThemeMode.Dark, terminalThemeMode = ThemeMode.Light, lightScheme = "github-light") }
+            val reloaded = SettingsStore(app).settings.value
+            assertEquals(ThemeMode.Dark, reloaded.themeMode)
+            assertEquals(ThemeMode.Light, reloaded.terminalThemeMode)
+            assertEquals("github-light", TerminalSchemes.forSettings(reloaded, true).id)
+        }
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            assertEquals(belltermColorScheme(true).background.toArgb(), (compose.activity.window.decorView.background as ColorDrawable).color)
+            assertEquals("github-light", TerminalSchemes.forSettings(app.settings.settings.value, false).id)
+        }
+    }
+
+    @Test
+    fun terminalUsesSelectedBackgroundBeforeItsFirstFrame() {
+        compose.runOnUiThread {
+            val terminal = TerminalView(compose.activity)
+            terminal.layout(0, 0, 20, 20)
+            for (color in listOf(0xfffbfaf7.toInt(), 0xff002b36.toInt())) {
+                terminal.emptyBackground = color
+                val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+                terminal.draw(Canvas(bitmap))
+                assertEquals(color, bitmap.getPixel(10, 10))
+                bitmap.recycle()
+            }
+        }
+    }
+}

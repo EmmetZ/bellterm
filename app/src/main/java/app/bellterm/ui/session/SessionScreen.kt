@@ -13,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.combinedClickable
@@ -176,7 +177,7 @@ fun SessionScreen(
     // The node's colour label marks this session: the bar under the tabs, the
     // selected tab, and the terminal cursor.
     val accent = NodeColors.of(node.color)
-    val scheme = TerminalSchemes.byId(if (dark) settings.darkScheme else settings.lightScheme, dark).withCursor(accent)
+    val scheme = TerminalSchemes.forSettings(settings, isSystemInDarkTheme()).withCursor(accent)
     // Spelled out rather than produceState, whose lint check misses this assignment.
     var typefaces by remember { mutableStateOf<TerminalTypefaces?>(null) }
     LaunchedEffect(settings.font, fontChanges) { typefaces = app.fonts.typefaces(settings.font) }
@@ -184,7 +185,7 @@ fun SessionScreen(
     /** Reconnect along the node's route, asking for any unsaved passwords it needs first. */
     fun retry() {
         val needed = app.passwordsToAsk(app.nodes.get(node.id) ?: node)
-        if (needed.isEmpty()) app.reconnect(node, emptyMap(), dark) else askPasswords = needed
+        if (needed.isEmpty()) app.reconnect(node, emptyMap()) else askPasswords = needed
     }
 
     // Set while the passwords dialog collects sign-ins for installing or updating Herdr.
@@ -192,7 +193,7 @@ fun SessionScreen(
     fun setupHerdr() {
         val needed = app.passwordsToAsk(app.nodes.get(node.id) ?: node)
         if (needed.isEmpty()) {
-            app.setupHerdr(node, emptyMap(), dark)
+            app.setupHerdr(node, emptyMap())
         } else {
             setupAfterPasswords = true
             askPasswords = needed
@@ -267,7 +268,7 @@ fun SessionScreen(
     val tab = view?.tab
     val focusedPane = frame?.panes?.firstOrNull { it.focused }?.id ?: view?.focusedPane
 
-    val chromeColor = Color(0xff000000 or scheme.background)
+    val chromeColor = MaterialTheme.colorScheme.background
     val chrome = rememberLayerBackdrop()
 
     ModalNavigationDrawer(
@@ -395,6 +396,7 @@ fun SessionScreen(
                         modifier = Modifier.fillMaxSize().clipToBounds().testTag("terminal"),
                         factory = { ctx ->
                             TerminalView(ctx).also { view ->
+                                view.emptyBackground = (0xff000000 or scheme.background).toInt()
                                 view.fontSizeSp = app.settings.settings.value.fontSize
                                 typefaces?.let(view::setTypefaces)
                                 view.listener = terminalListener(app, connection, view) { latched = it }
@@ -402,6 +404,7 @@ fun SessionScreen(
                             }
                         },
                         update = { view ->
+                            view.emptyBackground = (0xff000000 or scheme.background).toInt()
                             view.latchedMeta = latched
                             view.frame = frame
                         },
@@ -457,7 +460,7 @@ fun SessionScreen(
             hops = hops,
             onConnect = { secrets, remember ->
                 askPasswords = null
-                if (setupAfterPasswords) app.setupHerdr(node, secrets, dark, remember) else app.reconnect(node, secrets, dark, remember)
+                if (setupAfterPasswords) app.setupHerdr(node, secrets, remember) else app.reconnect(node, secrets, remember)
                 setupAfterPasswords = false
             },
             onDismiss = {

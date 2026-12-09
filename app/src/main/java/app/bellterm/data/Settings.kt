@@ -4,11 +4,20 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class ThemeMode { System, Light, Dark }
+enum class ThemeMode {
+    System, Light, Dark;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        System -> systemDark
+        Light -> false
+        Dark -> true
+    }
+}
 
 /** App preferences, observed by the UI and applied live. */
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.System,
+    val terminalThemeMode: ThemeMode = ThemeMode.System,
     val darkScheme: String = "bellterm-dark",
     val lightScheme: String = "bellterm-light",
     val font: String = "jetbrains-mono",
@@ -26,6 +35,7 @@ class SettingsStore(context: Context) {
         val d = Settings()
         return Settings(
             themeMode = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", d.themeMode.name)!!) }.getOrDefault(d.themeMode),
+            terminalThemeMode = runCatching { ThemeMode.valueOf(prefs.getString("terminal_theme_mode", d.terminalThemeMode.name)!!) }.getOrDefault(d.terminalThemeMode),
             darkScheme = prefs.getString("dark_scheme", d.darkScheme)!!,
             lightScheme = prefs.getString("light_scheme", d.lightScheme)!!,
             font = prefs.getString("font", d.font)!!,
@@ -39,6 +49,7 @@ class SettingsStore(context: Context) {
         val next = change(_settings.value)
         prefs.edit()
             .putString("theme_mode", next.themeMode.name)
+            .putString("terminal_theme_mode", next.terminalThemeMode.name)
             .putString("dark_scheme", next.darkScheme)
             .putString("light_scheme", next.lightScheme)
             .putString("font", next.font)

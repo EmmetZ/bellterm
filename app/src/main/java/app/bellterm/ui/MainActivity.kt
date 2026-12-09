@@ -3,7 +3,9 @@ package app.bellterm.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,8 +21,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -29,12 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import app.bellterm.BelltermApp
 import app.bellterm.data.AppLanguages
 import app.bellterm.data.Node
-import app.bellterm.data.ThemeMode
 import app.bellterm.ui.components.PasswordsDialog
 import app.bellterm.ui.keys.KeysScreen
 import app.bellterm.ui.keys.KnownHostsScreen
@@ -45,6 +50,7 @@ import app.bellterm.ui.nodes.NodesScreen
 import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.settings.SettingsScreen
 import app.bellterm.ui.theme.BelltermTheme
+import app.bellterm.ui.theme.belltermColorScheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -57,23 +63,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handle(intent)
         val app = application as BelltermApp
+        val initialDark = app.settings.settings.value.themeMode.isDark(
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+        )
+        window.setBackgroundDrawable(ColorDrawable(belltermColorScheme(initialDark).background.toArgb()))
         setContent {
             val settings by app.settings.settings.collectAsState()
-            val dark = when (settings.themeMode) {
-                ThemeMode.System -> isSystemInDarkTheme()
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
-            }
+            val dark = settings.themeMode.isDark(isSystemInDarkTheme())
             // System bar icons follow the app's theme, not the system's, so a
             // light theme on a dark system keeps dark, readable icons.
             DisposableEffect(dark) {
+                window.setBackgroundDrawable(ColorDrawable(belltermColorScheme(dark).background.toArgb()))
                 val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
             BelltermTheme(dark = dark) {
                 // Test tags double as resource ids, so UiAutomator end-to-end tests can find them.
-                Box(Modifier.semantics { testTagsAsResourceId = true }) {
+                // Fade/scale transitions expose their parent. Keep this opaque
+                // and outside AnimatedContent, including the system-bar insets.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).semantics { testTagsAsResourceId = true }) {
                     Root(app, dark)
                 }
             }
@@ -127,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 askPasswords = node.id
                 return
             }
-            app.connect(node, emptyMap(), dark)
+            app.connect(node, emptyMap())
             screen = "session:${node.id}"
         }
 
@@ -189,7 +198,7 @@ class MainActivity : ComponentActivity() {
                     hops = hops,
                     onConnect = { secrets, remember ->
                         askPasswords = null
-                        app.connect(node, secrets, dark, remember)
+                        app.connect(node, secrets, remember)
                         screen = "session:$nodeId"
                     },
                     onDismiss = { askPasswords = null },

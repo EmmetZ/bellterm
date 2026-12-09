@@ -2,6 +2,7 @@ package app.bellterm.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import app.bellterm.data.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,6 +35,12 @@ private fun scheme(id: String, name: String, dark: Boolean, fg: Long, bg: Long, 
 
 /** Well-known schemes, each in its authors' published colours. */
 object TerminalSchemes {
+    /** Terminal appearance never depends on the application's theme mode. */
+    fun forSettings(settings: Settings, systemDark: Boolean): TerminalScheme {
+        val dark = settings.terminalThemeMode.isDark(systemDark)
+        return byId(if (dark) settings.darkScheme else settings.lightScheme, dark)
+    }
+
     val all: List<TerminalScheme> = listOf(
         // keep-sorted start
         scheme(

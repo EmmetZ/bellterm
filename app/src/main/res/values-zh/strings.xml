@@ -193,7 +193,9 @@
     <string name="forget_host_title">移除 %1$s？</string>
     <string name="forget_host_text">下次连接时 Bellterm 会再次要求你核对指纹。</string>
     <string name="section_appearance">外观</string>
-    <string name="theme_mode">主题</string>
+    <string name="theme_mode">应用主题</string>
+    <string name="terminal_theme_mode">终端主题</string>
+    <string name="terminal_theme_help">独立控制终端配色，不受应用主题影响。跟随系统时，根据 Android 的深浅色模式使用下方对应的配色。</string>
     <string name="theme_system">跟随系统</string>
     <string name="language">语言</string>
     <string name="language_system">跟随系统</string>

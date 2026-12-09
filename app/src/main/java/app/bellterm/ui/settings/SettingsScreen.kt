@@ -130,23 +130,26 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                 Group {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        GlassSegmented(
-                            options = ThemeMode.entries.map {
-                                stringResource(when (it) {
-                                    ThemeMode.System -> R.string.theme_system
-                                    ThemeMode.Light -> R.string.theme_light
-                                    ThemeMode.Dark -> R.string.theme_dark
-                                })
-                            },
-                            selected = ThemeMode.entries.indexOf(settings.themeMode),
-                            onSelect = { index -> app.settings.update { it.copy(themeMode = ThemeMode.entries[index]) } },
-                        )
+                        ThemeModePicker(settings.themeMode, Modifier.testTag("app_theme")) { mode ->
+                            app.settings.update { it.copy(themeMode = mode) }
+                        }
                     }
                     GlassDivider()
                     LanguagePicker()
                 }
             }
 
+            item {
+                Group(Modifier.padding(top = 12.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.terminal_theme_mode), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        ThemeModePicker(settings.terminalThemeMode, Modifier.testTag("terminal_theme")) { mode ->
+                            app.settings.update { it.copy(terminalThemeMode = mode) }
+                        }
+                        Text(stringResource(R.string.terminal_theme_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             item { SectionHeader(stringResource(R.string.dark_scheme)) }
             item {
                 SchemeRow(TerminalSchemes.all.filter { it.dark }, settings.darkScheme) { id -> app.settings.update { it.copy(darkScheme = id) } }
@@ -341,6 +344,22 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { licenses = false }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
+}
+
+@Composable
+private fun ThemeModePicker(mode: ThemeMode, modifier: Modifier, onSelect: (ThemeMode) -> Unit) {
+    GlassSegmented(
+        options = ThemeMode.entries.map {
+            stringResource(when (it) {
+                ThemeMode.System -> R.string.theme_system
+                ThemeMode.Light -> R.string.theme_light
+                ThemeMode.Dark -> R.string.theme_dark
+            })
+        },
+        selected = ThemeMode.entries.indexOf(mode),
+        onSelect = { onSelect(ThemeMode.entries[it]) },
+        modifier = modifier,
+    )
 }
 
 @Composable

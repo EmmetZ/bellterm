@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.res.Configuration
 import app.bellterm.core.Connection
 import app.bellterm.core.HerdrSetup
 import app.bellterm.core.Machine
@@ -16,6 +17,7 @@ import app.bellterm.data.Node
 import app.bellterm.data.NodeStore
 import app.bellterm.data.RouteException
 import app.bellterm.data.RouteProblem
+import app.bellterm.data.Settings
 import app.bellterm.data.SettingsStore
 import app.bellterm.data.UpdateChecker
 import app.bellterm.service.ConnectionService
@@ -27,6 +29,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -67,6 +71,10 @@ class BelltermApp : Application() {
         settings = SettingsStore(this)
         fonts = FontManager(this)
         updates = UpdateChecker(this)
+        scope.launch {
+            settings.settings.map { Triple(it.terminalThemeMode, it.darkScheme, it.lightScheme) }
+                .distinctUntilChanged().collect { refreshTerminalThemes() }
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CONNECTION, getString(R.string.channel_connection), NotificationManager.IMPORTANCE_LOW),
@@ -75,6 +83,23 @@ class BelltermApp : Application() {
             NotificationChannel(CHANNEL_AGENTS, getString(R.string.channel_agents), NotificationManager.IMPORTANCE_HIGH),
         )
         scope.launch(Dispatchers.IO) { keychain.device(getString(R.string.device_key_name)) }
+    }
+
+    private fun terminalScheme(node: Node, preferences: Settings = settings.settings.value) =
+        TerminalSchemes.forSettings(
+            preferences,
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+        ).withCursor(NodeColors.of(node.color))
+
+    private fun refreshTerminalThemes(preferences: Settings = settings.settings.value) {
+        _connections.value.values.forEach { connection ->
+            connection.setTheme(terminalScheme(connection.node, preferences).toJson().toString())
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshTerminalThemes()
     }
 
     fun connection(nodeId: String): Connection? = _connections.value[nodeId]
@@ -86,21 +111,21 @@ class BelltermApp : Application() {
      * password for those hops is forgotten. Hops without one use their saved
      * password.
      */
-    fun connect(node: Node, passwords: Map<String, String>, dark: Boolean, remember: Boolean = false): Connection {
+    fun connect(node: Node, passwords: Map<String, String>, remember: Boolean = false): Connection {
         _connections.value[node.id]?.takeIf { it.isOpen }?.let { return it }
         _connections.value[node.id]?.close()
         val connection = Connection(node)
         _connections.value = _connections.value + (node.id to connection)
         nodes.touch(node)
         scope.launch(Dispatchers.IO) {
-            routeDocument(node, passwords, dark, remember).fold(connection::start) { connection.fail(it.message.orEmpty()) }
+            routeDocument(node, passwords, remember).fold(connection::start) { connection.fail(it.message.orEmpty()) }
         }
         ConnectionService.update(this)
         return connection
     }
 
     /** The route document for [node], or a failure whose message says why not. Call off the main thread. */
-    private fun routeDocument(node: Node, passwords: Map<String, String>, dark: Boolean, remember: Boolean): Result<String> {
+    private fun routeDocument(node: Node, passwords: Map<String, String>, remember: Boolean): Result<String> {
         val route = nodes.route(node).getOrElse {
             return Result.failure(IllegalStateException(routeMessage((it as? RouteException)?.problem)))
         }
@@ -108,9 +133,7 @@ class BelltermApp : Application() {
         // A password typed but not remembered also clears any saved one,
         // which is how a rejected saved password is replaced or dropped.
         if (remember) passwords.forEach(keychain::savePassword) else passwords.keys.forEach(keychain::forgetPassword)
-        val settings = settings.settings.value
-        val scheme = TerminalSchemes.byId(if (dark) settings.darkScheme else settings.lightScheme, dark)
-            .withCursor(NodeColors.of(node.color))
+        val scheme = terminalScheme(node)
         return runCatching { Routes.document(route, nodes, keychain, passwords, this.settings.lastGrid, scheme) }
             .recoverCatching { throw IllegalStateException(getString(R.string.key_unreadable)) }
     }
@@ -119,12 +142,12 @@ class BelltermApp : Application() {
      * Install or update Herdr on [node]'s host, only because the user asked,
      * then reconnect. The node's connection shows the progress and any failure.
      */
-    fun setupHerdr(node: Node, passwords: Map<String, String>, dark: Boolean, remember: Boolean = false) {
+    fun setupHerdr(node: Node, passwords: Map<String, String>, remember: Boolean = false) {
         val connection = _connections.value[node.id] ?: return
         val current = nodes.get(node.id) ?: node
         connection.settingUp()
         scope.launch(Dispatchers.IO) {
-            val document = routeDocument(current, passwords, dark, remember).getOrElse {
+            val document = routeDocument(current, passwords, remember).getOrElse {
                 return@launch connection.setupFailed(HerdrSetup(null, it.message.orEmpty()))
             }
             val setup = try {
@@ -135,7 +158,7 @@ class BelltermApp : Application() {
             if (!setup.succeeded) return@launch connection.setupFailed(setup)
             withContext(Dispatchers.Main) {
                 // Leaving the screen meanwhile disconnects; then there is nothing to resume.
-                if (_connections.value[node.id] === connection) reconnect(current, passwords, dark, remember)
+                if (_connections.value[node.id] === connection) reconnect(current, passwords, remember)
             }
         }
     }
@@ -146,7 +169,7 @@ class BelltermApp : Application() {
      */
     fun machines(host: Node): Result<List<Machine>> {
         if (passwordsToAsk(host).isNotEmpty()) return Result.failure(IllegalStateException(getString(R.string.machines_need_password)))
-        val document = routeDocument(host, emptyMap(), dark = false, remember = false).getOrElse { return Result.failure(it) }
+        val document = routeDocument(host, emptyMap(), remember = false).getOrElse { return Result.failure(it) }
         return runCatching { Machines.parse(Native.listMachines(document)) }
     }
 
@@ -161,9 +184,9 @@ class BelltermApp : Application() {
     }
 
     /** Retry after the user trusted a host key or changed credentials. */
-    fun reconnect(node: Node, passwords: Map<String, String>, dark: Boolean, remember: Boolean = false): Connection {
+    fun reconnect(node: Node, passwords: Map<String, String>, remember: Boolean = false): Connection {
         disconnect(node.id)
-        return connect(nodes.get(node.id) ?: node, passwords, dark, remember)
+        return connect(nodes.get(node.id) ?: node, passwords, remember)
     }
 
     fun disconnect(nodeId: String) {

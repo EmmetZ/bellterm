@@ -73,8 +73,10 @@ loader only supports from Android 10.
   highlights on glass rims and refraction on primary buttons. Below
   Android 13, which lacks the shaders, the same surfaces are drawn as dense
   tints.
-- Bellterm's own brass-and-slate palette in light and dark; light/dark
-  follows the system or is fixed.
+- Bellterm's own brass-and-slate palette in light and dark; the application
+  theme follows the system or is fixed. Terminal theme is configured
+  independently (System, Light, or Dark), so a dark application can have a
+  light terminal and a light application can keep a dark terminal.
 - English and Simplified Chinese. **Settings > Language** follows the system by
   default (any Chinese system locale gets Chinese) or pins one; on Android 13
   and later the choice is the system's per-app language, also under the app's
@@ -83,6 +85,7 @@ loader only supports from Android 10.
   Mocha/Latte, Dracula, GitHub Light, Gruvbox, Nord, One Dark, Solarized,
   Tokyo Night. The scheme also becomes the host theme Herdr reports to pane
   programs.
+
 - **Fonts with Nerd Font icons.** JetBrains Mono Nerd Font Mono ships in the
   app; Fira Code, Cascadia Code, Source Code Pro, and Ubuntu Mono download
   in-app from the nerd-fonts v3.5.1 release, each file checked against a
@@ -192,6 +195,13 @@ flowchart LR
 | `crates/herdr-client`, `crates/herdr-protocol` | Herdr's wire protocol and client worker (Apache-2.0, see `NOTICE`) |
 
 ## Building
+
+This fork's **Personal APK** workflow builds an installable, minified APK as
+**Bellterm Themes** (`app.bellterm.themes`), alongside the official app with
+separate settings and keys. Official update checks are disabled for that build.
+The workflow also runs JVM tests and theme regression tests on Android 10 and
+15 emulators. To build the same variant locally, use
+`./gradlew -Pbellterm.fork=true assembleRelease`.
 
 Requirements: JDK 17, the Android SDK (platform 35) and NDK 27.2.12479018,
 Rust with the `aarch64-linux-android` and `x86_64-linux-android` targets,

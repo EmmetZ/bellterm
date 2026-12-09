@@ -50,6 +50,13 @@ class TerminalView(context: Context) : View(context) {
 
     var listener: Listener? = null
 
+    /** Paint the selected scheme even before the first native frame arrives. */
+    var emptyBackground: Int = 0xff14161b.toInt()
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     var frame: RenderFrame? = null
         set(value) {
             field = value
@@ -146,7 +153,7 @@ class TerminalView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val frame = frame
         if (frame == null) {
-            canvas.drawColor(0xff14161b.toInt())
+            canvas.drawColor(emptyBackground)
             return
         }
         canvas.drawColor(frame.background)
