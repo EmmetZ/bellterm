@@ -2,14 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       build_only:
         description: Build the release APK without running tests
         type: boolean
-        default: false
+        default: true
 
 permissions: {}
 
@@ -31,6 +30,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check the tag matches versionName
+        if: github.event_name == 'push'
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
 
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
@@ -63,7 +71,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Rust workspace
-        if: ${{ !inputs.build_only }}
+        if: ${{ github.event_name != 'push' && !inputs.build_only }}
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --locked --all-targets -- -D warnings
@@ -71,14 +79,14 @@ jobs:
 
       # Built with the step above; the Windows host job runs it in WSL.
       - name: Live SSH test binary
-        if: ${{ !inputs.build_only }}
+        if: ${{ github.event_name != 'push' && !inputs.build_only }}
         run: |
           cargo test --workspace --locked --no-run --message-format=json \
             | jq -r 'select(.target.name == "live_ssh" and .executable != null) | .executable' \
             | xargs -I{} cp {} live_ssh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !inputs.build_only }}
+        if: ${{ github.event_name != 'push' && !inputs.build_only }}
         with:
           name: live-ssh
           path: live_ssh
@@ -88,17 +96,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Unit tests and APKs
-        if: ${{ !inputs.build_only }}
+        if: ${{ github.event_name != 'push' && !inputs.build_only }}
         run: ./gradlew --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
 
       - name: Release APK only
-        if: ${{ inputs.build_only }}
+        if: ${{ github.event_name == 'push' || inputs.build_only }}
         run: ./gradlew --console=plain assembleRelease
 
       # The release workflow builds this for Google Play; it must not check
       # dl.bellterm.app for updates.
       - name: Play bundle
-        if: ${{ !inputs.build_only }}
+        if: ${{ github.event_name != 'push' && !inputs.build_only }}
         run: |
           ./gradlew --console=plain -Pbellterm.play=true bundleRelease
           grep -q 'UPDATE_CHECK = false' app/build/generated/source/buildConfig/release/app/bellterm/BuildConfig.java
@@ -118,7 +126,7 @@ jobs:
   # second sshd takes a key and then asks a question of its own, as a host
   # with a one-time code does; the app puts it to the user.
   saved-machine:
-    if: ${{ !inputs.build_only }}
+    if: ${{ github.event_name != 'push' && !inputs.build_only }}
     name: Saved machine through its host
     needs: android
     runs-on: ubuntu-24.04
@@ -249,7 +257,7 @@ jobs:
   # /bin/sh. A fresh admin user without Herdr goes through the app's flow:
   # install prompt, install over SSH, attach, update, attach.
   windows-host:
-    if: ${{ !inputs.build_only }}
+    if: ${{ github.event_name != 'push' && !inputs.build_only }}
     name: Windows OpenSSH host (${{ matrix.shell }})
     needs: android
     runs-on: windows-2025
@@ -335,7 +343,7 @@ jobs:
         run: Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
 
   theme-regressions:
-    if: ${{ !inputs.build_only }}
+    if: ${{ github.event_name != 'push' && !inputs.build_only }}
     name: Theme regression tests (API ${{ matrix.api }})
     needs: android
     runs-on: ubuntu-24.04

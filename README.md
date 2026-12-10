@@ -259,6 +259,19 @@ Keep the keystore and its passwords out of the repository: every later update
 must be signed with the same key, or Android refuses to install it over the
 existing app.
 
+### Fork APK builds
+
+The CI workflow builds APKs automatically when a version tag is pushed, such
+as `v1.1.6`. Set `versionName` and `versionCode` in `app/build.gradle.kts`
+first; the workflow checks that the tag matches `versionName`. Download the
+APK from the run's `bellterm-apks` artifact. Ordinary commits and pull
+requests do not trigger builds.
+
+Manual runs remain available with **build_only** enabled by default. Disable
+it explicitly to run the original verification pipeline. Version-tag builds
+compile the release APK without running tests. The publishing process below
+describes the separate upstream Release workflow.
+
 ### Publishing an update
 
 The app checks `https://dl.bellterm.app/latest.json` at most once a day, and
