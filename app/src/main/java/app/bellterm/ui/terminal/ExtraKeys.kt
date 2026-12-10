@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,14 +82,12 @@ fun extraKey(id: ExtraKeyId): ExtraKey = extraKeysById.getValue(id)
 /**
  * The row of keys a phone keyboard lacks. Shift, Ctrl and Alt latch for the next key
  * or character, as on Termux; arrows and paging keys repeat while held. Keys
- * are small glass caps; a latched modifier fills with the session's [accent].
+ * use the application selection colour for latched modifiers.
  */
 @Composable
 fun ExtraKeysRow(
     keys: List<ExtraKey>,
     latched: Int,
-    accent: Color,
-    background: Color,
     onLatch: (Int) -> Unit,
     onKey: (keyCode: Int, metaState: Int, repeat: Boolean) -> Unit,
     onText: (String) -> Unit,
@@ -101,12 +98,12 @@ fun ExtraKeysRow(
     val currentOnText by rememberUpdatedState(onText)
     val currentOnLatch by rememberUpdatedState(onLatch)
     val currentLatched by rememberUpdatedState(latched)
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val colors = MaterialTheme.colorScheme
     Box(
         Modifier
             .fillMaxWidth()
-            .background(background)
-            .drawBehind { drawRect(onSurface.copy(alpha = 0.08f), size = size.copy(height = 1.dp.toPx())) }
+            .background(colors.surfaceContainerHigh)
+            .drawBehind { drawRect(colors.outlineVariant, size = size.copy(height = 1.dp.toPx())) }
             .then(modifier)
             .testTag("extra_keys"),
         // Centred when the keys fit; a narrower screen scrolls them instead.
@@ -124,8 +121,8 @@ fun ExtraKeysRow(
                 val scale by animateFloatAsState(if (down) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 900f), label = "key")
                 val fill by animateColorAsState(
                     when {
-                        active -> accent
-                        down -> onSurface.copy(alpha = 0.16f)
+                        active -> colors.primaryContainer
+                        down -> colors.surfaceContainerHighest
                         else -> Color.Transparent
                     },
                     label = "keyFill",
@@ -180,7 +177,7 @@ fun ExtraKeysRow(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 12.sp,
-                        color = if (active) (if (accent.luminance() > 0.5f) Color(0xFF10151C) else Color.White) else onSurface,
+                        color = if (active) colors.onPrimaryContainer else colors.onSurface,
                     )
                 }
             }

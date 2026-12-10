@@ -22,7 +22,7 @@ import app.bellterm.data.UpdateChecker
 import app.bellterm.data.UpdateInfo
 import app.bellterm.data.UpdateState
 import app.bellterm.ui.glass.AppGroup
-import app.bellterm.ui.glass.GlassButton
+import app.bellterm.ui.glass.AppButton
 
 /** Opens the release's APK in the browser; no browser installed is the only failure, with nothing better to offer. */
 @Composable
@@ -53,8 +53,8 @@ fun UpdateBanner(updates: UpdateChecker, modifier: Modifier = Modifier) {
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                GlassButton(stringResource(R.string.update_skip), onClick = { updates.skip(info) })
-                GlassButton(stringResource(R.string.download), onClick = { download(info) }, primary = true)
+                AppButton(stringResource(R.string.update_skip), onClick = { updates.skip(info) })
+                AppButton(stringResource(R.string.download), onClick = { download(info) }, primary = true)
             }
         }
     }

@@ -18,12 +18,12 @@ import app.bellterm.data.Node
 import app.bellterm.data.NodeStore
 import app.bellterm.data.RouteException
 import app.bellterm.data.RouteProblem
-import app.bellterm.data.Settings
 import app.bellterm.data.SettingsStore
 import app.bellterm.data.UpdateChecker
 import app.bellterm.service.ConnectionService
 import app.bellterm.ui.terminal.FontManager
 import app.bellterm.ui.theme.NodeColors
+import app.bellterm.ui.theme.TerminalScheme
 import app.bellterm.ui.theme.TerminalSchemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,15 +86,15 @@ class BelltermApp : Application() {
         scope.launch(Dispatchers.IO) { keychain.ensureDevice(getString(R.string.device_key_name)) }
     }
 
-    private fun terminalScheme(node: Node, preferences: Settings = settings.settings.value) =
+    private fun terminalScheme(node: Node) =
         TerminalSchemes.forSettings(
-            preferences,
+            settings.settings.value,
             resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
         ).withCursor(NodeColors.of(node.color))
 
-    private fun refreshTerminalThemes(preferences: Settings = settings.settings.value) {
+    private fun refreshTerminalThemes() {
         _connections.value.values.forEach { connection ->
-            connection.setTheme(terminalScheme(connection.node, preferences).toJson().toString())
+            connection.setTheme(terminalScheme(connection.node).toJson().toString())
         }
     }
 
@@ -119,14 +119,29 @@ class BelltermApp : Application() {
         _connections.value = _connections.value + (node.id to connection)
         nodes.touch(node)
         scope.launch(Dispatchers.IO) {
-            routeDocument(node, passwords, remember).fold(connection::start) { connection.fail(it.message.orEmpty()) }
+            val initialTheme = terminalScheme(node)
+            val document = routeDocument(node, passwords, remember, initialTheme).getOrElse {
+                connection.fail(it.message.orEmpty())
+                return@launch
+            }
+            connection.start(document)
+            // Settings can change while the route is loading and the connection has no native ID yet.
+            withContext(Dispatchers.Main) {
+                val currentTheme = terminalScheme(node)
+                if (currentTheme != initialTheme) connection.setTheme(currentTheme.toJson().toString())
+            }
         }
         ConnectionService.update(this)
         return connection
     }
 
     /** The route document for [node], or a failure whose message says why not. Call off the main thread. */
-    private fun routeDocument(node: Node, passwords: Map<String, String>, remember: Boolean): Result<String> {
+    private fun routeDocument(
+        node: Node,
+        passwords: Map<String, String>,
+        remember: Boolean,
+        scheme: TerminalScheme = terminalScheme(node),
+    ): Result<String> {
         val route = nodes.route(node).getOrElse {
             return Result.failure(IllegalStateException(routeMessage((it as? RouteException)?.problem)))
         }
@@ -141,7 +156,6 @@ class BelltermApp : Application() {
         // A password typed but not remembered also clears any saved one,
         // which is how a rejected saved password is replaced or dropped.
         if (remember) passwords.forEach(keychain::savePassword) else passwords.keys.forEach(keychain::forgetPassword)
-        val scheme = terminalScheme(node)
         return runCatching { Routes.document(route, nodes, keychain, passwords, this.settings.lastGrid, scheme) }
             .recoverCatching { throw IllegalStateException(getString(R.string.key_unreadable)) }
     }

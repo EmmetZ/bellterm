@@ -8,8 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,8 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -60,8 +55,8 @@ import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
 import app.bellterm.ui.glass.GlassMenu
-import app.bellterm.ui.glass.GlassMenuItem
-import app.bellterm.ui.glass.pressScale
+import app.bellterm.ui.glass.AppMenuItem
+import app.bellterm.ui.glass.ToolbarAction
 import app.bellterm.ui.theme.color
 
 /** A compact session strip with larger hit areas around its smaller controls. */
@@ -71,8 +66,6 @@ internal fun SessionToolbar(
     state: Connection.State,
     tabs: List<Tab>,
     selectedId: String?,
-    accent: Color,
-    dark: Boolean,
     onDrawer: () -> Unit,
     onTab: (String) -> Unit,
     onRename: (Tab) -> Unit,
@@ -86,11 +79,12 @@ internal fun SessionToolbar(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box {
-            SessionIconButton(
+            ToolbarAction(
                 Icons.Default.Menu,
                 "${stringResource(R.string.workspaces)} · $title",
                 onClick = onDrawer,
                 modifier = Modifier.testTag("session:drawer"),
+                size = 40.dp,
             )
             Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) { ConnectionDot(state) }
         }
@@ -106,8 +100,6 @@ internal fun SessionToolbar(
             TabStrip(
                 tabs = tabs,
                 selectedId = selectedId,
-                accent = accent,
-                dark = dark,
                 onTab = onTab,
                 onRename = onRename,
                 onClose = onClose,
@@ -118,39 +110,10 @@ internal fun SessionToolbar(
     }
 }
 
-/** Flat, compact controls retain a 40 dp hit area around their 32 dp face. */
-@Composable
-internal fun SessionIconButton(
-    icon: ImageVector,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier.size(40.dp).pressScale(interaction, 0.92f)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
 /** A dot for the connection: green attached, pulsing blue while connecting, red otherwise. */
 @Composable
 private fun ConnectionDot(state: Connection.State) {
-    val color = when (state) {
-        is Connection.State.Connected -> AgentStatus.Done.color()
-        is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
-        else -> MaterialTheme.colorScheme.error
-    }
+    val color = state.color()
     val pulse = if (state is Connection.State.Connecting || state is Connection.State.SettingUp) {
         rememberInfiniteTransition(label = "pulse").animateFloat(
             initialValue = 0.35f,
@@ -172,15 +135,13 @@ private fun ConnectionDot(state: Connection.State) {
 }
 
 /**
- * The focused workspace's tabs as compact rounded rectangles; the chosen one wears
- * the node's colour. A long press offers renaming or closing that tab.
+ * The focused workspace's tabs, with a tonal highlight on the selected tab.
+ * A long press offers renaming or closing that tab.
  */
 @Composable
 private fun TabStrip(
     tabs: List<Tab>,
     selectedId: String?,
-    accent: Color,
-    dark: Boolean,
     onTab: (String) -> Unit,
     onRename: (Tab) -> Unit,
     onClose: (Tab) -> Unit,
@@ -190,7 +151,7 @@ private fun TabStrip(
     val haptics = LocalHapticFeedback.current
     val selected = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     LaunchedEffect(selected, tabs.size) { list.animateScrollToItem(selected) }
-    val accentText = if (dark) lerp(accent, Color.White, 0.35f) else lerp(accent, Color.Black, 0.2f)
+    val colors = MaterialTheme.colorScheme
     BoxWithConstraints(modifier) {
         val tabWidth = minOf(144.dp, (maxWidth - 4.dp).coerceAtLeast(1.dp))
         LazyRow(
@@ -201,8 +162,8 @@ private fun TabStrip(
         ) {
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
                 val chosen = t.id == selectedId
-                val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.22f else 0.12f) else Color.Transparent, label = "tab")
-                val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
+                val fill by animateColorAsState(if (chosen) colors.primaryContainer else Color.Transparent, label = "tab")
+                val text by animateColorAsState(if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant, label = "tabText")
                 var menu by remember { mutableStateOf(false) }
                 Box(
                     Modifier.height(40.dp)
@@ -242,8 +203,8 @@ private fun TabStrip(
                         )
                     }
                     GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
-                        GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
+                        AppMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
+                        AppMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
                     }
                 }
             }

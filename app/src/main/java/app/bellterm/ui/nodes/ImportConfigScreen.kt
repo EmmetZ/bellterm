@@ -34,12 +34,12 @@ import app.bellterm.BelltermApp
 import app.bellterm.R
 import app.bellterm.core.Native
 import app.bellterm.data.Node
-import app.bellterm.ui.components.Group
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.components.NodeAvatar
-import app.bellterm.ui.components.Pill
-import app.bellterm.ui.components.SectionHeader
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassField
+import app.bellterm.ui.glass.Pill
+import app.bellterm.ui.glass.SectionHeader
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppTextField
 import app.bellterm.ui.glass.GlassScreen
 import app.bellterm.ui.glass.appPanel
 import org.json.JSONObject
@@ -167,19 +167,19 @@ fun ImportConfigScreen(app: BelltermApp, onDone: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(stringResource(R.string.import_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    GlassField(
+                    AppTextField(
                         text, { text = it },
                         placeholder = { Text("Host devbox\n    HostName 10.0.0.5\n    User me\n    ProxyJump bastion") },
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 260.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton(stringResource(R.string.choose_file), onClick = { picker.launch(arrayOf("*/*")) })
+                        AppButton(stringResource(R.string.choose_file), onClick = { picker.launch(arrayOf("*/*")) })
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     val entries = parsed?.first.orEmpty()
                     if (entries.any { it.user == null }) {
-                        GlassField(
+                        AppTextField(
                             fallbackUser, { fallbackUser = it.trim() },
                             label = { Text(stringResource(R.string.import_default_user)) },
                             singleLine = true,
@@ -192,7 +192,7 @@ fun ImportConfigScreen(app: BelltermApp, onDone: () -> Unit) {
             if (entries.isNotEmpty()) {
                 item { SectionHeader(pluralStringResource(R.plurals.import_found, entries.size, entries.size)) }
                 item {
-                    Group {
+                    AppGroup {
                         entries.forEach { entry ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -240,7 +240,7 @@ fun ImportConfigScreen(app: BelltermApp, onDone: () -> Unit) {
                 item {
                     val selected = entries.filter { it.alias !in unchecked }
                     val needsUser = selected.any { it.user == null } && fallbackUser.isEmpty()
-                    GlassButton(
+                    AppButton(
                         pluralStringResource(R.plurals.import_nodes, selected.size, selected.size),
                         enabled = selected.isNotEmpty() && !needsUser,
                         primary = true,

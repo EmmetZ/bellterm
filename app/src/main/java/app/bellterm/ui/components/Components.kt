@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -39,9 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.bellterm.ui.glass.AppGroup
-import app.bellterm.ui.glass.GlassPill
-import app.bellterm.ui.glass.GlassSectionHeader
 import app.bellterm.ui.theme.NodeColors
 
 /** A node's initials on its colour label. */
@@ -61,25 +57,14 @@ fun NodeAvatar(name: String, color: Int, size: Dp = 46.dp) {
     ) {
         Text(
             initials,
-            color = if (background.luminance() > 0.5f) Color(0xFF1B1B1B) else Color.White,
+            color = labelContentColor(background),
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.38f).sp,
         )
     }
 }
 
-/** A small tinted label: a route, a certificate, a status. */
-@Composable
-fun Pill(text: String, color: Color, modifier: Modifier = Modifier, dot: Boolean = false) = GlassPill(text, color, modifier, dot)
-
-@Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) = GlassSectionHeader(text, modifier)
-
-/** Rounded group of related application rows. */
-@Composable
-fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = AppGroup(modifier, content)
-
-/** One row of a [Group]: title, optional detail, optional leading and trailing content. */
+/** One application row with optional detail, leading content, and trailing content. */
 @Composable
 fun ItemRow(
     title: String,
@@ -142,8 +127,11 @@ fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
                     .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (chosen) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                if (chosen) Icon(Icons.Default.Check, null, tint = labelContentColor(color), modifier = Modifier.size(16.dp))
             }
         }
     }
 }
+
+// The WCAG luminance crossover for black or white text on a solid colour.
+private fun labelContentColor(background: Color): Color = if (background.luminance() > 0.179f) Color.Black else Color.White

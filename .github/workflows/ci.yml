@@ -461,7 +461,7 @@ jobs:
           adb install -r -g apks/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -r -e class app.bellterm.e2e.ThemeUiTest,app.bellterm.e2e.SessionToolbarUiTest,app.bellterm.e2e.MenuUiTest app.bellterm.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/instrument.log"
           cat "$RUNNER_TEMP/instrument.log"
-          grep -q '^OK (7 tests)' "$RUNNER_TEMP/instrument.log"
+          grep -q '^OK (8 tests)' "$RUNNER_TEMP/instrument.log"
           ! grep -q 'INSTRUMENTATION_STATUS_CODE: -4' "$RUNNER_TEMP/instrument.log"
           SCRIPT
 

@@ -75,9 +75,9 @@ loader only supports from Android 10.
 - The application uses cool grey and white in light mode, and deep blue-grey
   in dark mode, with blue actions, compact solid node cards, and a
   progressively blurred top bar built on [coui-blur](https://github.com/suqi8/coui).
-  The application theme can follow the system or use a fixed mode.
-- Terminal appearance has its own System, Light, and Dark settings, with
-  glass controls that use dense tints below Android 13.
+  The application theme can follow the system or use a fixed mode and also
+  colours the session toolbar, drawer, menus, and extra keys.
+- Terminal content has its own System, Light, and Dark settings.
 - English and Simplified Chinese. **Settings > Language** follows the system by
   default (any Chinese system locale gets Chinese) or pins one; on Android 13
   and later the choice is the system's per-app language, also under the app's
@@ -105,9 +105,7 @@ Android conventions it follows:
 - A single 44 dp session toolbar keeps the workspace drawer, scrollable tabs,
   and menu together. Tab targets remain 40 dp high; long
   labels truncate, the active tab scrolls into view, and long-press still
-  offers Rename and Close. Workspace details stay in the drawer. The session
-  toolbar and compact extra-keys row use the terminal colour scheme, while
-  other screens keep the independently selected application theme.
+  offers Rename and Close. Workspace details stay in the drawer.
 - An extra-keys row sits above the keyboard: Esc, Tab, latching **Shift**,
   **Ctrl** and **Alt** for the next key (they combine, e.g. Shift+← or
   Ctrl+Shift+→), arrows and paging keys that repeat while held, and symbols

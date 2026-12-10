@@ -54,8 +54,7 @@ import app.bellterm.core.Workspace
 import app.bellterm.data.Node
 import app.bellterm.ui.components.NodeAvatar
 import app.bellterm.ui.glass.GlassMenu
-import app.bellterm.ui.glass.GlassMenuItem
-import app.bellterm.ui.glass.menuColor
+import app.bellterm.ui.glass.AppMenuItem
 import app.bellterm.ui.theme.color
 
 /**
@@ -70,7 +69,6 @@ fun SessionDrawer(
     node: Node,
     view: ShellView?,
     state: Connection.State,
-    accent: Color,
     onWorkspace: (Workspace) -> Unit,
     onAgent: (Agent) -> Unit,
     onNewWorkspace: () -> Unit,
@@ -83,7 +81,7 @@ fun SessionDrawer(
 ) {
     ModalDrawerSheet(
         drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
-        drawerContainerColor = menuColor(),
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         drawerTonalElevation = 0.dp,
         modifier = modifier.testTag("session:drawer_sheet"),
     ) {
@@ -116,11 +114,7 @@ fun SessionDrawer(
                         Text(
                             connectionLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = when (state) {
-                                is Connection.State.Connected -> AgentStatus.Done.color()
-                                is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
-                                else -> MaterialTheme.colorScheme.error
-                            },
+                            color = state.color(),
                         )
                     }
                 }
@@ -129,7 +123,6 @@ fun SessionDrawer(
             items(view?.workspaces.orEmpty(), key = { "w" + it.id }) { workspace ->
                 DrawerRow(
                     selected = workspace.focused,
-                    accent = accent,
                     onClick = { onWorkspace(workspace) },
                     leading = { StatusDot(workspace.status) },
                     title = workspace.label,
@@ -137,8 +130,8 @@ fun SessionDrawer(
                     badge = workspace.number.toString(),
                     modifier = Modifier.testTag("workspace:${workspace.label}"),
                     menu = { close ->
-                        GlassMenuItem(stringResource(R.string.rename_workspace), Icons.Default.Edit, onClick = { close(); onRenameWorkspace(workspace) })
-                        GlassMenuItem(
+                        AppMenuItem(stringResource(R.string.rename_workspace), Icons.Default.Edit, onClick = { close(); onRenameWorkspace(workspace) })
+                        AppMenuItem(
                             stringResource(R.string.close_workspace),
                             Icons.Default.Delete,
                             onClick = { close(); onCloseWorkspace(workspace) },
@@ -150,9 +143,8 @@ fun SessionDrawer(
             item {
                 DrawerRow(
                     selected = false,
-                    accent = accent,
                     onClick = onNewWorkspace,
-                    leading = { Icon(Icons.Default.Add, null, Modifier.size(24.dp), tint = accent) },
+                    leading = { Icon(Icons.Default.Add, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) },
                     title = stringResource(R.string.new_workspace),
                     detail = null,
                 )
@@ -164,7 +156,6 @@ fun SessionDrawer(
                     val workspace = view?.workspaces?.firstOrNull { it.id == agent.workspace }
                     DrawerRow(
                         selected = agent.focused,
-                        accent = accent,
                         onClick = { onAgent(agent) },
                         leading = { StatusDot(agent.status) },
                         title = agent.displayName,
@@ -178,7 +169,6 @@ fun SessionDrawer(
                 items(machines, key = { "m" + it.key }) { machine ->
                     DrawerRow(
                         selected = machine.current,
-                        accent = accent,
                         onClick = { onMachine(machine) },
                         leading = { NodeAvatar(machine.label, machine.color, size = 24.dp) },
                         title = machine.label,
@@ -205,7 +195,6 @@ data class MachineRow(
 @Composable
 private fun DrawerRow(
     selected: Boolean,
-    accent: Color,
     onClick: () -> Unit,
     leading: @Composable () -> Unit,
     title: String,
@@ -216,7 +205,9 @@ private fun DrawerRow(
     /** Actions a long press offers; they receive a callback that closes the menu. */
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
-    val fill by animateColorAsState(if (selected) accent.copy(alpha = 0.18f) else Color.Transparent, label = "row")
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (selected) colors.primaryContainer else Color.Transparent, label = "row")
+    val textColor = if (selected) colors.onPrimaryContainer else colors.onSurface
     val haptics = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -246,19 +237,20 @@ private fun DrawerRow(
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = textColor,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 detail?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = detailLines, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (selected) textColor else colors.onSurfaceVariant, maxLines = detailLines, overflow = TextOverflow.Ellipsis)
                 }
             }
             badge?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) textColor else colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -281,7 +273,7 @@ private fun workspaceDetail(workspace: Workspace): String? {
 }
 
 @Composable
-fun statusLabel(status: AgentStatus): String? = when (status) {
+private fun statusLabel(status: AgentStatus): String? = when (status) {
     AgentStatus.Working -> stringResource(R.string.status_working)
     AgentStatus.Blocked -> stringResource(R.string.status_blocked)
     AgentStatus.Done -> stringResource(R.string.status_done)
@@ -300,13 +292,10 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-fun StatusDot(status: AgentStatus, small: Boolean = false) {
-    val size = if (small) 8.dp else 10.dp
+private fun StatusDot(status: AgentStatus) {
     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
         if (status != AgentStatus.Unknown) {
-            Box(Modifier.size(size).clip(CircleShape).background(status.color()))
-        } else {
-            Box(Modifier.size(size).clip(CircleShape).background(Color.Transparent))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(status.color()))
         }
     }
 }

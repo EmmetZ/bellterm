@@ -31,7 +31,7 @@ import kotlin.math.min
  * Herdr input. Rendering reads only the latest prepared [frame]; nothing here
  * talks to the daemon except through [listener].
  */
-class TerminalView(context: Context) : View(context) {
+class TerminalView(context: Context, selectionColor: Int) : View(context) {
     interface Listener {
         /** The grid that fits the view, in cells and cell pixels. */
         fun onGrid(cols: Int, rows: Int, cellWidth: Int, cellHeight: Int)
@@ -54,6 +54,13 @@ class TerminalView(context: Context) : View(context) {
     /** Paint the selected scheme even before the first native frame arrives. */
     var emptyBackground: Int = 0xff14161b.toInt()
         set(value) {
+            field = value
+            invalidate()
+        }
+
+    var selectionColor: Int = selectionColor
+        set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }
@@ -275,7 +282,7 @@ class TerminalView(context: Context) : View(context) {
 
     private fun drawSelection(canvas: Canvas) {
         val (start, end) = ordered() ?: return
-        fill.color = 0x664a90e2
+        fill.color = selectionColor
         for (row in start[1]..end[1]) {
             val from = if (row == start[1]) start[0] else 0
             val to = if (row == end[1]) end[0] else (frame?.cols ?: 0) - 1

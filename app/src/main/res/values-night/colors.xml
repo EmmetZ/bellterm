@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FF111727</color>
+    <color name="window_accent">#FFA9CAF3</color>
 </resources>

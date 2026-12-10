@@ -205,7 +205,7 @@
     <string name="section_appearance">Appearance</string>
     <string name="theme_mode">Application theme</string>
     <string name="terminal_theme_mode">Terminal theme</string>
-    <string name="terminal_theme_help">Controls terminal colours independently of the application theme. System follows Android, using the dark or light colour scheme below.</string>
+    <string name="terminal_theme_help">Sets the colours inside the terminal. System follows Android and uses the matching colour scheme below.</string>
     <string name="theme_system">System</string>
     <string name="language">Language</string>
     <string name="language_system">System</string>

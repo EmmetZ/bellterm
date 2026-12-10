@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,7 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,8 +70,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -94,13 +93,12 @@ import app.bellterm.R
 import io.github.suqi8.coui.kmp.blur.BlendColorEntry
 import io.github.suqi8.coui.kmp.blur.BlurColors
 import io.github.suqi8.coui.kmp.blur.ProgressiveBlur
+import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
+import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-val GroupShape = RoundedCornerShape(26.dp)
-val FieldShape = RoundedCornerShape(16.dp)
 
 /**
  * A screen on the ambient background: content scrolls under a floating top bar
@@ -120,25 +118,22 @@ fun GlassScreen(
     snackbar: SnackbarHostState? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val style = LocalGlassStyle.current
+    val background = MaterialTheme.colorScheme.background
+    val blur = isRuntimeShaderSupported()
     val density = LocalDensity.current
-    val ambient = rememberLayerBackdrop()
     val page = rememberLayerBackdrop()
     var barHeight by remember { mutableIntStateOf(0) }
     var bottomHeight by remember { mutableIntStateOf(0) }
     val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(modifier.fillMaxSize().background(style.base)) {
-        Box(Modifier.fillMaxSize().captureBackdrop(page)) {
-            Box(Modifier.fillMaxSize().captureBackdrop(ambient).background(style.base))
-            CompositionLocalProvider(LocalGlassBackdrop provides ambient) {
-                content(
-                    PaddingValues(
-                        top = with(density) { barHeight.toDp() } + 4.dp,
-                        bottom = if (bottomBar != null) with(density) { bottomHeight.toDp() } + navigation + 28.dp else navigation + 24.dp,
-                    ),
-                )
-            }
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().let { if (blur) it.layerBackdrop(page) else it }.background(background)) {
+            content(
+                PaddingValues(
+                    top = with(density) { barHeight.toDp() } + 4.dp,
+                    bottom = if (bottomBar != null) with(density) { bottomHeight.toDp() } + navigation + 28.dp else navigation + 24.dp,
+                ),
+            )
         }
         GlassTopBar(
             title = title,
@@ -151,16 +146,16 @@ fun GlassScreen(
                 .align(Alignment.TopCenter)
                 .onSizeChanged { barHeight = it.height }
                 .let {
-                    if (style.blurred) {
+                    if (blur) {
                         it.progressiveTextureBlur(
                             backdrop = page,
                             shape = RectangleShape,
                             blurRadius = 18f,
                             gradient = ProgressiveBlur.Top.copy(startFraction = 0.55f, endFraction = 1f),
-                            colors = BlurColors(blendColors = listOf(BlendColorEntry(style.base.copy(alpha = if (style.dark) 0.55f else 0.5f)))),
+                            colors = BlurColors(blendColors = listOf(BlendColorEntry(background.copy(alpha = 0.55f)))),
                         )
                     } else {
-                        it.background(style.base.copy(alpha = 0.96f))
+                        it.background(background.copy(alpha = 0.96f))
                     }
                 },
         )
@@ -172,24 +167,22 @@ fun GlassScreen(
                     .padding(bottom = 16.dp)
                     .onSizeChanged { bottomHeight = it.height },
             ) {
-                CompositionLocalProvider(LocalGlassBackdrop provides page) { bottomBar() }
+                bottomBar()
             }
         }
-        snackbar?.let { GlassSnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = with(density) { bottomHeight.toDp() })) }
+        snackbar?.let { AppSnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = with(density) { bottomHeight.toDp() })) }
     }
 }
 
 /** Small bottom banners; explicit close and a downward drag both release showSnackbar's waiter. */
 @Composable
-fun GlassSnackbarHost(
+fun AppSnackbarHost(
     state: SnackbarHostState,
     modifier: Modifier = Modifier,
     onUserDismiss: (SnackbarData) -> Unit = {},
 ) {
     val currentOnDismiss by rememberUpdatedState(onUserDismiss)
     val scheme = MaterialTheme.colorScheme
-    val terminal = LocalGlassStyle.current.terminal
-    val contentColor = if (terminal) Color.White else scheme.inverseOnSurface
     SnackbarHost(state, modifier) { data ->
         key(data) {
             val scope = rememberCoroutineScope()
@@ -226,8 +219,8 @@ fun GlassSnackbarHost(
                         }
                     },
                 shape = RoundedCornerShape(14.dp),
-                containerColor = if (terminal) Color(0xF21C212B) else scheme.inverseSurface,
-                contentColor = contentColor,
+                containerColor = scheme.inverseSurface,
+                contentColor = scheme.inverseOnSurface,
                 action = data.visuals.actionLabel?.let { label ->
                     {
                         TextButton(onClick = { if (state.currentSnackbarData === data) data.performAction() }, modifier = Modifier.widthIn(max = 96.dp)) {
@@ -237,7 +230,7 @@ fun GlassSnackbarHost(
                 },
                 dismissAction = {
                     IconButton(onClick = { dismissMessage() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), tint = contentColor, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), modifier = Modifier.size(18.dp))
                     }
                 },
             ) {
@@ -298,59 +291,50 @@ private fun GlassTopBar(
 }
 
 @Composable
-internal fun ToolbarAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ToolbarAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(44.dp, 44.dp)
+            .size(size)
             .pressScale(interaction, 0.85f)
             .clip(CircleShape)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Icon(icon, contentDescription, modifier = Modifier.size(size * 0.5f), tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 /** Primary app actions use the application palette's tonal fill. */
 @Composable
-fun GlassButton(
+fun AppButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    accent: Color = MaterialTheme.colorScheme.primary,
     destructive: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val style = LocalGlassStyle.current
     val scheme = MaterialTheme.colorScheme
-    val tonalPrimary = primary && !destructive && !style.terminal
-    val fill = when {
-        destructive -> scheme.error.copy(alpha = if (style.dark) 0.2f else 0.12f)
-        tonalPrimary -> scheme.primaryContainer
-        primary -> accent.copy(alpha = 0.88f)
-        else -> style.tint
-    }
-    val content = when {
-        destructive -> scheme.error
-        tonalPrimary -> scheme.onPrimaryContainer
-        primary -> if (accent.luminance() > 0.5f) Color(0xFF10151C) else Color.White
-        else -> scheme.onSurface
-    }
-    val tint = if (enabled) fill else fill.copy(alpha = fill.alpha * 0.4f)
-    val surface = if (tonalPrimary) {
-        Modifier.clip(MaterialTheme.shapes.small).background(tint)
-    } else {
-        Modifier.glass(CircleShape, tint = tint, lens = primary && enabled, shadow = primary && enabled)
+    val (fill, content) = when {
+        destructive -> scheme.errorContainer to scheme.onErrorContainer
+        primary -> scheme.primaryContainer to scheme.onPrimaryContainer
+        else -> scheme.surfaceContainerHighest to scheme.onSurface
     }
     Row(
         modifier
             .heightIn(min = 48.dp)
             .pressScale(interaction, 0.96f)
-            .then(surface)
+            .clip(MaterialTheme.shapes.small)
+            .background(if (enabled) fill else fill.copy(alpha = 0.4f))
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -364,7 +348,7 @@ fun GlassButton(
 
 /** A segmented control with a sliding tonal selection. */
 @Composable
-fun GlassSegmented(
+fun AppSegmentedControl(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
@@ -438,7 +422,7 @@ internal fun AppGroup(modifier: Modifier = Modifier, content: @Composable Column
 
 /** A hairline between the rows of an [AppGroup], inset past their leading content. */
 @Composable
-fun GlassDivider(start: Dp = 16.dp) {
+fun AppDivider(start: Dp = 16.dp) {
     HorizontalDivider(
         Modifier.padding(start = start, end = 16.dp),
         thickness = 0.5.dp,
@@ -446,56 +430,54 @@ fun GlassDivider(start: Dp = 16.dp) {
     )
 }
 
-/** A COUI-style section caption above a group. */
+/** A section caption above a group of controls. */
 @Composable
-fun GlassSectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier.fillMaxWidth().padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-        )
-        trailing?.invoke()
-    }
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.Medium,
+        modifier = modifier.fillMaxWidth().padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+    )
 }
 
 /** A small rounded tile with an icon, leading a row as system settings do. */
 @Composable
-fun IconBadge(icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
+fun IconBadge(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    background: Color = MaterialTheme.colorScheme.primaryContainer,
+) {
     Box(
         modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(color),
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(background),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = color, modifier = Modifier.size(19.dp))
     }
 }
 
 @Composable
-fun glassFieldColors(): TextFieldColors {
+private fun appTextFieldColors(): TextFieldColors {
     val scheme = MaterialTheme.colorScheme
-    val style = LocalGlassStyle.current
-    val fill = scheme.onSurface.copy(alpha = if (style.dark) 0.06f else 0.035f)
+    val fill = scheme.surfaceVariant
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = fill,
         unfocusedContainerColor = fill,
         disabledContainerColor = fill,
         errorContainerColor = scheme.error.copy(alpha = 0.06f),
-        unfocusedBorderColor = scheme.onSurface.copy(alpha = 0.1f),
+        unfocusedBorderColor = scheme.outlineVariant,
         focusedBorderColor = scheme.primary,
     )
 }
 
-/** [OutlinedTextField] in the glass style: a soft filled well with a rounded outline. */
+/** An [OutlinedTextField] using the application surface and focus colours. */
 @Composable
-fun GlassField(
+fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -534,43 +516,56 @@ fun GlassField(
         singleLine = singleLine,
         maxLines = maxLines,
         minLines = minLines,
-        shape = FieldShape,
-        colors = glassFieldColors(),
+        shape = MaterialTheme.shapes.small,
+        colors = appTextFieldColors(),
     )
 }
 
 val MenuShape = RoundedCornerShape(22.dp)
 
-/** Popups, drawers and dialogs live in their own windows with nothing to blur, so they stay opaque for legibility. */
-@Composable
-fun menuColor(): Color {
-    val style = LocalGlassStyle.current
-    return when {
-        !style.terminal -> MaterialTheme.colorScheme.surfaceContainerHigh
-        style.dark -> Color(0xFF222833)
-        else -> Color.White
-    }
-}
-
 /** One action in a [GlassMenu]; [destructive] ones are drawn in the error colour. */
 @Composable
-fun GlassMenuItem(label: String, icon: ImageVector, onClick: () -> Unit, destructive: Boolean = false) {
+internal fun AppMenuItem(
+    label: String,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    AppMenuItem(label, icon?.let { rememberVectorPainter(it) }, enabled, destructive, onClick)
+}
+
+@Composable
+internal fun AppMenuItem(
+    label: String,
+    icon: Painter?,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val contentColor = if (enabled) color else color.copy(alpha = 0.38f)
     DropdownMenuItem(
-        text = { Text(label, color = color) },
-        leadingIcon = { Icon(icon, null, tint = color.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) },
+        text = { Text(label, color = contentColor) },
+        leadingIcon = icon?.let { { Icon(it, null, tint = contentColor, modifier = Modifier.size(20.dp)) } },
+        enabled = enabled,
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 18.dp),
     )
 }
 
+@Composable
+internal fun AppMenuDivider() {
+    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
 /** A small tinted label: a route, a certificate, a status. */
 @Composable
-fun GlassPill(text: String, color: Color, modifier: Modifier = Modifier, dot: Boolean = false) {
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier, dot: Boolean = false) {
     Row(
         modifier
             .clip(CircleShape)
-            .background(color.copy(alpha = if (LocalGlassStyle.current.dark) 0.18f else 0.13f))
+            .background(color.copy(alpha = 0.13f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -580,13 +575,9 @@ fun GlassPill(text: String, color: Color, modifier: Modifier = Modifier, dot: Bo
     }
 }
 
-/** Space that keeps the last item of a list clear of a floating bar. */
+/** An [AlertDialog] using the same surface as the application's menus. */
 @Composable
-fun BottomSpace(padding: PaddingValues) = Spacer(Modifier.height(padding.calculateBottomPadding()))
-
-/** [AlertDialog] on a dense frosted card with COUI's large radius. */
-@Composable
-fun GlassAlertDialog(
+fun AppAlertDialog(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -604,8 +595,8 @@ fun GlassAlertDialog(
         title = title,
         // A dialog is its own window, outside the root that exposes test tags.
         text = text?.let { { Box(Modifier.semantics { testTagsAsResourceId = true }) { it() } } },
-        shape = RoundedCornerShape(30.dp),
-        containerColor = menuColor(),
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 0.dp,
     )
 }

@@ -33,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import app.bellterm.R
 import app.bellterm.core.Connection
 import app.bellterm.data.Node
-import app.bellterm.ui.glass.GlassAlertDialog
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassField
+import app.bellterm.ui.glass.AppAlertDialog
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppTextField
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -62,11 +62,11 @@ fun TextDialog(
     var value by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = {
-            GlassField(
+            AppTextField(
                 value, { value = it },
                 label = label?.let { { Text(it) } },
                 singleLine = true,
@@ -94,13 +94,13 @@ fun HelpDialog(onDismiss: () -> Unit) {
         runCatching { uri.openUri(link) }
         onDismiss()
     }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.help)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassButton(stringResource(R.string.visit_website), onClick = { open(WEBSITE) }, modifier = Modifier.fillMaxWidth())
-                GlassButton(stringResource(R.string.join_discord), onClick = { open(DISCORD) }, primary = true, modifier = Modifier.fillMaxWidth())
+                AppButton(stringResource(R.string.visit_website), onClick = { open(WEBSITE) }, modifier = Modifier.fillMaxWidth())
+                AppButton(stringResource(R.string.join_discord), onClick = { open(DISCORD) }, primary = true, modifier = Modifier.fillMaxWidth())
                 Text(
                     stringResource(R.string.about_text, version),
                     style = MaterialTheme.typography.bodySmall,
@@ -125,13 +125,13 @@ fun PasswordsDialog(hops: List<Node>, onConnect: (Map<String, String>, Boolean) 
     var remember by remember { mutableStateOf(true) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.passwords_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 hops.forEachIndexed { index, node ->
-                    GlassField(
+                    AppTextField(
                         secrets[node.id].orEmpty(), { secrets[node.id] = it },
                         label = { Text(node.destination) },
                         singleLine = true,
@@ -172,13 +172,13 @@ fun AuthPromptDialog(prompt: Connection.AuthPrompt, onAnswer: (String) -> Unit, 
     var answer by remember(prompt.id) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(prompt.id) { focus.requestFocus() }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.host_asks, prompt.host)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(prompt.name, prompt.instructions, prompt.text).filter { it.isNotBlank() }.forEach { Text(it) }
-                GlassField(
+                AppTextField(
                     answer, { answer = it },
                     singleLine = true,
                     visualTransformation = if (prompt.echo) VisualTransformation.None else PasswordVisualTransformation(),

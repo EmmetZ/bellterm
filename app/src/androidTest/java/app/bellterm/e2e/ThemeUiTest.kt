@@ -129,7 +129,7 @@ class ThemeUiTest {
     @Test
     fun terminalUsesSelectedBackgroundBeforeItsFirstFrame() {
         compose.runOnUiThread {
-            val terminal = TerminalView(compose.activity)
+            val terminal = TerminalView(compose.activity, belltermColorScheme(false).primary.toArgb())
             terminal.layout(0, 0, 20, 20)
             for (color in listOf(0xfffbfaf7.toInt(), 0xff002b36.toInt())) {
                 terminal.emptyBackground = color

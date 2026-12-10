@@ -1,0 +1,1 @@
+The session toolbar, workspace drawer, extra keys, menus, and dialogs now use the same app theme as the rest of Bellterm. Terminal content keeps its selected colour scheme.

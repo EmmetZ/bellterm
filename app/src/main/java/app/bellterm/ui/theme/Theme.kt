@@ -1,25 +1,21 @@
 package app.bellterm.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.bellterm.core.AgentStatus
-import app.bellterm.ui.glass.GlassTheme
-
-private val Brass = Color(0xFFC98A1B)
-private val BrassLight = Color(0xFFF2B84B)
-private val Slate = Color(0xFF1B2230)
-private val Teal = Color(0xFF2F9E9A)
-private val TealLight = Color(0xFF7FD6D2)
+import app.bellterm.core.Connection
 
 private val LightAppScheme = lightColorScheme(
     primary = Color(0xFF2F5B85),
@@ -85,53 +81,6 @@ private val DarkAppScheme = darkColorScheme(
     inversePrimary = Color(0xFF2F5B85),
 )
 
-// Session controls keep their original palette around the selected terminal colours.
-private val LightSessionScheme = lightColorScheme(
-    primary = Color(0xFF00696A),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF9CF1F0),
-    onPrimaryContainer = Color(0xFF002020),
-    secondary = Color(0xFF3D5A80),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5E3FF),
-    onSecondaryContainer = Color(0xFF0E1D33),
-    tertiary = Color(0xFF8A5A00),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDDA8),
-    onTertiaryContainer = Color(0xFF2B1700),
-    background = Color(0xFFF2F4F7),
-    surface = Color(0xFFF2F4F7),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF6F2EB),
-    surfaceContainer = Color(0xFFF0ECE4),
-    surfaceContainerHigh = Color(0xFFEAE6DE),
-    surfaceContainerHighest = Color(0xFFE4E0D8),
-    outlineVariant = Color(0xFFD6CFC2),
-)
-
-private val DarkSessionScheme = darkColorScheme(
-    primary = TealLight,
-    onPrimary = Color(0xFF003737),
-    primaryContainer = Color(0xFF004F50),
-    onPrimaryContainer = Color(0xFF9CF1F0),
-    secondary = Color(0xFFA9C7F2),
-    onSecondary = Color(0xFF0F2F52),
-    secondaryContainer = Color(0xFF29466A),
-    onSecondaryContainer = Color(0xFFD5E3FF),
-    tertiary = BrassLight,
-    onTertiary = Color(0xFF452B00),
-    tertiaryContainer = Color(0xFF633F00),
-    onTertiaryContainer = Color(0xFFFFDDA8),
-    background = Color(0xFF0C1017),
-    surface = Color(0xFF0C1017),
-    surfaceContainerLowest = Color(0xFF0D1118),
-    surfaceContainerLow = Color(0xFF181D27),
-    surfaceContainer = Slate,
-    surfaceContainerHigh = Color(0xFF232A38),
-    surfaceContainerHighest = Color(0xFF2C3443),
-    outlineVariant = Color(0xFF3A4252),
-)
-
 val BelltermShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
@@ -151,50 +100,47 @@ private val BelltermTypography = Typography().let { base ->
     )
 }
 
+private data class StatusColors(val success: Color, val warning: Color)
+
+private val LightStatusColors = StatusColors(Color(0xFF28543B), Color(0xFF785419))
+private val DarkStatusColors = StatusColors(Color(0xFFB1DBBF), Color(0xFFF1C475))
+private val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }
+
 @Composable
 fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = belltermColorScheme(dark), shapes = BelltermShapes, typography = BelltermTypography) {
-        GlassTheme(dark = dark, content = content)
+    val colors = belltermColorScheme(dark)
+    MaterialTheme(colorScheme = colors, shapes = BelltermShapes, typography = BelltermTypography) {
+        CompositionLocalProvider(
+            LocalContentColor provides colors.onSurface,
+            LocalStatusColors provides if (dark) DarkStatusColors else LightStatusColors,
+            content = content,
+        )
     }
 }
 
 fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppScheme
 
-internal fun terminalSessionColorScheme(scheme: TerminalScheme): ColorScheme {
-    val background = Color(0xff000000 or scheme.background)
-    val foreground = Color(0xff000000 or scheme.foreground)
-    val base = if (scheme.dark) DarkSessionScheme else LightSessionScheme
-    return base.copy(
-        background = background,
-        onBackground = foreground,
-        surface = background,
-        onSurface = foreground,
-        onSurfaceVariant = foreground.copy(alpha = 0.72f),
-    )
-}
-
-/** Session chrome shares the terminal's palette, independently of the app. */
 @Composable
-fun TerminalSessionTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = terminalSessionColorScheme(scheme)) {
-        GlassTheme(dark = scheme.dark, terminal = true, content = content)
-    }
-}
-
-/** The daemon's agent status as a colour, the same on every client. */
-fun AgentStatus.color(): Color = when (this) {
-    AgentStatus.Working -> Color(0xFF4C8DF6)
-    AgentStatus.Blocked -> Color(0xFFF2A93B)
-    AgentStatus.Done -> Color(0xFF3FB868)
-    AgentStatus.Idle -> Color(0xFF8A8F98)
+internal fun AgentStatus.color(): Color = when (this) {
+    AgentStatus.Working -> MaterialTheme.colorScheme.primary
+    AgentStatus.Blocked -> LocalStatusColors.current.warning
+    AgentStatus.Done -> LocalStatusColors.current.success
+    AgentStatus.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
     AgentStatus.Unknown -> Color.Transparent
 }
 
-/** Colour labels a node can wear, shown on its avatar and session bar. */
+@Composable
+internal fun Connection.State.color(): Color = when (this) {
+    is Connection.State.Connected -> AgentStatus.Done.color()
+    is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
+    else -> MaterialTheme.colorScheme.error
+}
+
+/** Colour labels a node can wear, used for its avatar and terminal cursor. */
 object NodeColors {
     val all = listOf(
-        Teal, Color(0xFFE5674F), Color(0xFFD9467A), Color(0xFF8E5BD9),
-        Color(0xFF4A6CF0), Color(0xFF2C98D6), Brass, Color(0xFF5DA03A),
+        Color(0xFF2F9E9A), Color(0xFFE5674F), Color(0xFFD9467A), Color(0xFF8E5BD9),
+        Color(0xFF4A6CF0), Color(0xFF2C98D6), Color(0xFFC98A1B), Color(0xFF5DA03A),
     )
 
     fun of(index: Int): Color = all[index.mod(all.size)]

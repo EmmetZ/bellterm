@@ -11,8 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -28,12 +29,19 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import app.bellterm.BelltermApp
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
-import app.bellterm.ui.session.SessionIconButton
+import app.bellterm.data.Node
+import app.bellterm.data.ThemeMode
+import app.bellterm.ui.glass.ToolbarAction
+import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
+import app.bellterm.ui.theme.TerminalSchemes
+import app.bellterm.ui.theme.belltermColorScheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -60,21 +68,19 @@ class SessionToolbarUiTest {
                         state = Connection.State.Connecting,
                         tabs = tabs,
                         selectedId = selected,
-                        accent = Color.Cyan,
-                        dark = true,
                         onDrawer = { drawers++ },
                         onTab = { selected = it },
                         onRename = { renamed = it.id },
                         onClose = { closed = it.id },
                     ) {
-                        SessionIconButton(Icons.Default.MoreVert, "More", { menus++ }, modifier = Modifier.testTag("session:more"))
+                        ToolbarAction(Icons.Default.MoreVert, "More", { menus++ }, modifier = Modifier.testTag("session:more"), size = 40.dp)
                     }
                 }
             }
         }
         compose.onNodeWithTag("session:title").assertHeightIsEqualTo(44.dp)
         compose.onNodeWithTag("tab:${labels[0]}").assertHeightIsEqualTo(40.dp).assertIsSelected()
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val folder = File(context.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
         File(folder, "compact-toolbar-320dp.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -97,5 +103,42 @@ class SessionToolbarUiTest {
         compose.onNodeWithTag("tab:Tab 12").performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(app.bellterm.R.string.close_tab)).performClick()
         compose.runOnIdle { assertEquals("12", closed) }
+    }
+
+    @Test
+    fun sessionControlsFollowTheAppWhileTheCanvasFollowsTheTerminalScheme() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as BelltermApp
+        val original = app.settings.settings.value
+        val connection = Connection(Node(name = "Preview", address = "example.invalid", user = "dev"))
+        var appDark by mutableStateOf(false)
+        try {
+            compose.setContent {
+                BelltermTheme(dark = appDark) {
+                    SessionScreen(app, connection, focusPane = null, onLeave = {}, onOpen = {})
+                }
+            }
+            for (dark in listOf(false, true)) {
+                compose.runOnIdle {
+                    appDark = dark
+                    app.settings.update {
+                        it.copy(
+                            terminalThemeMode = if (dark) ThemeMode.Light else ThemeMode.Dark,
+                            lightScheme = "github-light",
+                            darkScheme = "nord",
+                        )
+                    }
+                }
+                val appSurface = belltermColorScheme(dark).surfaceContainerHigh.toArgb()
+                val terminal = TerminalSchemes.forSettings(app.settings.settings.value, systemDark = false)
+                val terminalBackground = (0xff000000 or terminal.background).toInt()
+                for (tag in listOf("session:title", "extra_keys", "terminal")) {
+                    val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+                    val actual = pixels[pixels.width - 1, pixels.height / 2].toArgb()
+                    assertEquals("appDark=$dark $tag", if (tag == "terminal") terminalBackground else appSurface, actual)
+                }
+            }
+        } finally {
+            compose.runOnIdle { app.settings.update { original } }
+        }
     }
 }

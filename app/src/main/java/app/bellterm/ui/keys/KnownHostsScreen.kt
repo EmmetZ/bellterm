@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import app.bellterm.BelltermApp
 import app.bellterm.R
 import app.bellterm.ui.components.ConfirmDialog
-import app.bellterm.ui.components.Group
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.components.ItemRow
-import app.bellterm.ui.glass.GlassDivider
+import app.bellterm.ui.glass.AppDivider
 import app.bellterm.ui.glass.GlassScreen
 import app.bellterm.ui.glass.IconBadge
 
@@ -50,14 +50,14 @@ fun KnownHostsScreen(app: BelltermApp, onBack: () -> Unit) {
             }
             if (known.isNotEmpty()) {
                 item {
-                    Group {
+                    AppGroup {
                         known.entries.sortedBy { it.key }.forEachIndexed { index, (host, fingerprint) ->
-                            if (index > 0) GlassDivider(start = 66.dp)
+                            if (index > 0) AppDivider(start = 66.dp)
                             val names = nodes.filter { it.hostKeyName == host }.joinToString(", ") { it.title }
                             ItemRow(
                                 title = names.ifEmpty { host },
                                 detail = (if (names.isEmpty()) "" else "$host\n") + fingerprint,
-                                leading = { IconBadge(Icons.Default.Lock, MaterialTheme.colorScheme.primary) },
+                                leading = { IconBadge(Icons.Default.Lock) },
                                 trailing = {
                                     IconButton(onClick = { forgetting = host }) {
                                         Icon(Icons.Default.Delete, stringResource(R.string.forget), tint = MaterialTheme.colorScheme.error)

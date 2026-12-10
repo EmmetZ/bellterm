@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -40,15 +39,15 @@ import app.bellterm.data.AuthMethod
 import app.bellterm.data.Keychain
 import app.bellterm.data.Node
 import app.bellterm.ui.components.ColorPicker
-import app.bellterm.ui.components.Group
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.components.NodeAvatar
-import app.bellterm.ui.components.SectionHeader
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassField
+import app.bellterm.ui.glass.SectionHeader
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppMenuItem
+import app.bellterm.ui.glass.AppTextField
 import app.bellterm.ui.glass.GlassScreen
-import app.bellterm.ui.glass.GlassSegmented
+import app.bellterm.ui.glass.AppSegmentedControl
 import app.bellterm.ui.glass.MenuShape
-import app.bellterm.ui.glass.menuColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -114,7 +113,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
         title = stringResource(if (initial == null) R.string.add_node else R.string.edit_node),
         onBack = onDone,
         actions = {
-            GlassButton(
+            AppButton(
                 stringResource(R.string.save),
                 onClick = ::save,
                 primary = true,
@@ -131,7 +130,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
         ) {
-            Group {
+            AppGroup {
                 Row(
                     Modifier.padding(18.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -147,8 +146,8 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
             SectionHeader(stringResource(R.string.section_connection))
             Fields {
-                GlassField(name, { name = it }, label = { Text(stringResource(R.string.node_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("field:name"))
-                GlassField(
+                AppTextField(name, { name = it }, label = { Text(stringResource(R.string.node_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("field:name"))
+                AppTextField(
                     address, { address = it.trim() },
                     label = { Text(stringResource(R.string.host_address)) },
                     singleLine = true,
@@ -157,14 +156,14 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().testTag("field:address"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassField(
+                    AppTextField(
                         user, { user = it.trim() },
                         label = { Text(stringResource(R.string.host_user)) },
                         singleLine = true,
                         isError = user.isNotEmpty() && !Node.validUser(user),
                         modifier = Modifier.weight(2f).testTag("field:user"),
                     )
-                    GlassField(
+                    AppTextField(
                         port, { port = it.filter(Char::isDigit).take(5) },
                         label = { Text(stringResource(R.string.host_port)) },
                         singleLine = true,
@@ -173,7 +172,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                         modifier = Modifier.weight(1f).testTag("field:port"),
                     )
                 }
-                GlassField(
+                AppTextField(
                     session, { session = it.trim() },
                     label = { Text(stringResource(R.string.host_session)) },
                     supportingText = { Text(stringResource(R.string.host_session_help)) },
@@ -185,7 +184,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
             SectionHeader(stringResource(R.string.section_sign_in))
             Fields {
-                GlassSegmented(
+                AppSegmentedControl(
                     options = AuthMethod.entries.map { stringResource(if (it == AuthMethod.Key) R.string.auth_key else R.string.auth_password) },
                     selected = AuthMethod.entries.indexOf(auth),
                     onSelect = { auth = AuthMethod.entries[it] },
@@ -204,7 +203,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                     )
                     Hint(stringResource(if (selectedIdentity == null) R.string.select_key_help else R.string.auth_key_help))
                 } else {
-                    GlassField(
+                    AppTextField(
                         password, { password = it },
                         label = { Text(stringResource(R.string.auth_password)) },
                         placeholder = { if (hasSaved) Text(stringResource(R.string.password_saved_placeholder)) },
@@ -215,7 +214,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                     )
                     Hint(stringResource(if (hasSaved) R.string.password_saved_help else R.string.password_unsaved_help))
                     if (hasSaved && password.isEmpty()) {
-                        GlassButton(stringResource(R.string.forget_password), onClick = { forgetPassword = true }, destructive = true)
+                        AppButton(stringResource(R.string.forget_password), onClick = { forgetPassword = true }, destructive = true)
                     }
                 }
             }
@@ -239,7 +238,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                     groups = nodes.map { it.group.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() },
                     onChange = { group = it },
                 )
-                GlassField(
+                AppTextField(
                     keepAlive, { keepAlive = it.filter(Char::isDigit).take(4) },
                     label = { Text(stringResource(R.string.keepalive)) },
                     supportingText = { Text(stringResource(R.string.keepalive_help)) },
@@ -255,7 +254,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
 @Composable
 private fun Fields(content: @Composable () -> Unit) {
-    Group {
+    AppGroup {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
 }
@@ -277,7 +276,7 @@ private fun Hint(text: String) {
 private fun GroupField(value: String, groups: List<String>, onChange: (String) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded && groups.isNotEmpty(), onExpandedChange = { expanded = it }) {
-        GlassField(
+        AppTextField(
             value, onChange,
             label = { Text(stringResource(R.string.group)) },
             supportingText = { Text(stringResource(R.string.group_help)) },
@@ -285,10 +284,10 @@ private fun GroupField(value: String, groups: List<String>, onChange: (String) -
             singleLine = true,
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
         )
-        ExposedDropdownMenu(expanded = expanded && groups.isNotEmpty(), onDismissRequest = { expanded = false }, shape = MenuShape, containerColor = menuColor()) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.no_group)) }, onClick = { onChange(""); expanded = false })
+        ExposedDropdownMenu(expanded = expanded && groups.isNotEmpty(), onDismissRequest = { expanded = false }, shape = MenuShape, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            AppMenuItem(stringResource(R.string.no_group), onClick = { onChange(""); expanded = false })
             groups.forEach { group ->
-                DropdownMenuItem(text = { Text(group) }, onClick = { onChange(group); expanded = false })
+                AppMenuItem(group, onClick = { onChange(group); expanded = false })
             }
         }
     }
@@ -299,16 +298,16 @@ private fun GroupField(value: String, groups: List<String>, onChange: (String) -
 private fun <T> Picker(label: String, selected: String, options: List<Pair<T, String>>, onSelect: (T) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        GlassField(
+        AppTextField(
             selected, {},
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = MenuShape, containerColor = menuColor()) {
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = MenuShape, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             options.forEach { (value, text) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(value); expanded = false })
+                AppMenuItem(text, onClick = { onSelect(value); expanded = false })
             }
         }
     }

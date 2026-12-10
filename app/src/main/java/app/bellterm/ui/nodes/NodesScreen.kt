@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,8 +36,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,10 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -81,14 +74,15 @@ import app.bellterm.data.Node
 import app.bellterm.ui.components.ConfirmDialog
 import app.bellterm.ui.components.HelpDialog
 import app.bellterm.ui.components.NodeAvatar
-import app.bellterm.ui.components.Pill
-import app.bellterm.ui.components.SectionHeader
+import app.bellterm.ui.glass.Pill
+import app.bellterm.ui.glass.SectionHeader
 import app.bellterm.ui.components.UpdateBanner
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassField
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppMenuDivider
+import app.bellterm.ui.glass.AppMenuItem
+import app.bellterm.ui.glass.AppTextField
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassScreen
-import app.bellterm.ui.glass.LocalGlassStyle
 import app.bellterm.ui.glass.ToolbarAction
 import app.bellterm.ui.glass.appPanel
 import app.bellterm.ui.glass.pressScale
@@ -132,7 +126,7 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
         subtitle = if (nodes.isEmpty()) null else pluralStringResource(R.plurals.node_count, nodes.size, nodes.size),
         large = true,
         titleAccessory = if (attached > 0) {
-            { Pill(stringResource(R.string.attached_count, attached), attachedColor(), dot = true) }
+            { Pill(stringResource(R.string.attached_count, attached), AgentStatus.Done.color(), dot = true) }
         } else {
             null
         },
@@ -148,10 +142,10 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
                 Box {
                     ToolbarAction(Icons.Default.MoreVert, stringResource(R.string.more), onClick = { menu = true }, modifier = Modifier.testTag("action:more"))
                     GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MenuItem(R.string.import_ssh_config, Icons.Default.Add) { menu = false; navigation.importConfig() }
-                        MenuItem(R.string.known_hosts, Icons.Default.Lock) { menu = false; navigation.knownHosts() }
-                        MenuItem(R.string.settings, Icons.Default.Settings) { menu = false; navigation.settings() }
-                        MenuItem(R.string.help, painterResource(R.drawable.ic_help)) { menu = false; help = true }
+                        AppMenuItem(stringResource(R.string.import_ssh_config), Icons.Default.Add) { menu = false; navigation.importConfig() }
+                        AppMenuItem(stringResource(R.string.known_hosts), Icons.Default.Lock) { menu = false; navigation.knownHosts() }
+                        AppMenuItem(stringResource(R.string.settings), Icons.Default.Settings) { menu = false; navigation.settings() }
+                        AppMenuItem(stringResource(R.string.help), painterResource(R.drawable.ic_help)) { menu = false; help = true }
                     }
                 }
             }
@@ -159,7 +153,7 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
         // The empty state offers its own buttons.
         bottomBar = if (nodes.isEmpty()) null else {
             {
-                GlassButton(
+                AppButton(
                     stringResource(R.string.add_node),
                     onClick = { navigation.edit(null) },
                     primary = true,
@@ -179,7 +173,7 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
                 AnimatedVisibility(searching, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { focus.requestFocus() }
-                    GlassField(
+                    AppTextField(
                         query, { query = it },
                         placeholder = { Text(stringResource(R.string.search_nodes)) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -245,21 +239,6 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
 }
 
 @Composable
-private fun MenuItem(label: Int, icon: ImageVector, destructive: Boolean = false, onClick: () -> Unit) =
-    MenuItem(label, rememberVectorPainter(icon), destructive, onClick)
-
-@Composable
-private fun MenuItem(label: Int, icon: Painter, destructive: Boolean = false, onClick: () -> Unit) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    DropdownMenuItem(
-        text = { Text(stringResource(label), color = color) },
-        leadingIcon = { Icon(icon, null, tint = color.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) },
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 18.dp),
-    )
-}
-
-@Composable
 private fun EmptyNodes(modifier: Modifier, navigation: NodesNavigation) {
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
@@ -286,14 +265,14 @@ private fun EmptyNodes(modifier: Modifier, navigation: NodesNavigation) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.size(4.dp))
-            GlassButton(
+            AppButton(
                 stringResource(R.string.add_node),
                 onClick = { navigation.edit(null) },
                 primary = true,
                 icon = Icons.Default.Add,
                 modifier = Modifier.fillMaxWidth().testTag("add_node"),
             )
-            GlassButton(stringResource(R.string.import_ssh_config), onClick = navigation::importConfig, modifier = Modifier.fillMaxWidth())
+            AppButton(stringResource(R.string.import_ssh_config), onClick = navigation::importConfig, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -376,7 +355,7 @@ private fun NodeCard(
                         when (state) {
                             is Connection.State.Connected -> Pill(
                                 stringResource(R.string.attached_summary, view?.workspaces?.size ?: 0, view?.agents?.size ?: 0),
-                                attachedColor(),
+                                AgentStatus.Done.color(),
                                 dot = true,
                             )
                             is Connection.State.Connecting -> Pill(stringResource(R.string.connecting), MaterialTheme.colorScheme.secondary, dot = true)
@@ -397,22 +376,19 @@ private fun NodeCard(
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    MenuItem(R.string.connect, Icons.Default.PlayArrow) { menu = false; onOpen() }
+                    AppMenuItem(stringResource(R.string.connect), Icons.Default.PlayArrow) { menu = false; onOpen() }
                     // A saved machine is defined by its host's Herdr, not here.
                     if (node.machine == null) {
-                        MenuItem(R.string.edit, Icons.Default.Edit) { menu = false; onEdit() }
-                        MenuItem(R.string.duplicate, Icons.Default.Add) { menu = false; onDuplicate() }
+                        AppMenuItem(stringResource(R.string.edit), Icons.Default.Edit) { menu = false; onEdit() }
+                        AppMenuItem(stringResource(R.string.duplicate), Icons.Default.Add) { menu = false; onDuplicate() }
                     }
                     if (connection != null) {
-                        MenuItem(R.string.disconnect, Icons.Default.Close) { menu = false; onDisconnect() }
+                        AppMenuItem(stringResource(R.string.disconnect), Icons.Default.Close) { menu = false; onDisconnect() }
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    MenuItem(R.string.delete, Icons.Default.Delete, destructive = true) { menu = false; onDelete() }
+                    AppMenuDivider()
+                    AppMenuItem(stringResource(R.string.delete), Icons.Default.Delete, destructive = true) { menu = false; onDelete() }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun attachedColor(): Color = if (LocalGlassStyle.current.dark) Color(0xFFB1DBBF) else Color(0xFF28543B)

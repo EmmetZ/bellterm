@@ -25,9 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,13 +58,15 @@ import app.bellterm.data.CertificateInfo
 import app.bellterm.data.Identity
 import app.bellterm.data.Keychain
 import app.bellterm.ui.components.ConfirmDialog
-import app.bellterm.ui.components.Group
-import app.bellterm.ui.components.Pill
-import app.bellterm.ui.components.SectionHeader
+import app.bellterm.ui.glass.AppGroup
+import app.bellterm.ui.glass.Pill
+import app.bellterm.ui.glass.SectionHeader
 import app.bellterm.ui.components.TextDialog
-import app.bellterm.ui.glass.GlassAlertDialog
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassField
+import app.bellterm.ui.glass.AppAlertDialog
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppMenuDivider
+import app.bellterm.ui.glass.AppMenuItem
+import app.bellterm.ui.glass.AppTextField
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassScreen
 import app.bellterm.ui.glass.IconBadge
@@ -114,7 +114,7 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
         snackbar = snackbar,
         bottomBar = {
             Box {
-                GlassButton(
+                AppButton(
                     stringResource(R.string.add_key),
                     onClick = { add = true },
                     primary = true,
@@ -123,8 +123,8 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
                 )
                 GlassMenu(expanded = add, onDismissRequest = { add = false }) {
                     if (identities.none { it.isDevice }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.generate_device_key)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.generate_device_key),
                             onClick = {
                                 add = false
                                 scope.launch {
@@ -136,9 +136,9 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
                             },
                         )
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.generate_key)) }, onClick = { add = false; dialog = KeyDialog.Generate })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.paste_key)) }, onClick = { add = false; dialog = KeyDialog.Import() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.key_from_file)) }, onClick = { add = false; picker.launch(arrayOf("*/*")) })
+                    AppMenuItem(stringResource(R.string.generate_key), onClick = { add = false; dialog = KeyDialog.Generate })
+                    AppMenuItem(stringResource(R.string.paste_key), onClick = { add = false; dialog = KeyDialog.Import() })
+                    AppMenuItem(stringResource(R.string.key_from_file), onClick = { add = false; picker.launch(arrayOf("*/*")) })
                 }
             }
         },
@@ -236,10 +236,10 @@ private fun KeyCard(
     val certificate = remember(identity.certificate) {
         identity.certificate?.let { runCatching { app.keychain.certificateInfo(identity.id, it) }.getOrNull() }
     }
-    Group(Modifier.padding(vertical = 6.dp)) {
+    AppGroup(Modifier.padding(vertical = 6.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Default.Lock, if (identity.isDevice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary, Modifier.size(42.dp))
+                IconBadge(Icons.Default.Lock, Modifier.size(42.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(identity.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -251,21 +251,23 @@ private fun KeyCard(
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                     GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() })
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (identity.certificate == null) R.string.attach_certificate else R.string.manage_certificate)) },
+                        AppMenuItem(stringResource(R.string.share), onClick = { menu = false; onShare() })
+                        AppMenuItem(
+                            label = stringResource(if (identity.certificate == null) R.string.attach_certificate else R.string.manage_certificate),
                             onClick = { menu = false; onCertificate() },
                         )
                         if (identity.certificate != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.remove_certificate), color = MaterialTheme.colorScheme.error) },
+                            AppMenuItem(
+                                label = stringResource(R.string.remove_certificate),
+                                destructive = true,
                                 onClick = { menu = false; onRemoveCertificate() },
                             )
                         }
-                        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; onRename() })
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                        AppMenuItem(stringResource(R.string.rename), onClick = { menu = false; onRename() })
+                        AppMenuDivider()
+                        AppMenuItem(
+                            label = stringResource(R.string.delete),
+                            destructive = true,
                             onClick = { menu = false; onDelete() },
                         )
                     }
@@ -298,7 +300,7 @@ private fun KeyCard(
                     .padding(12.dp)
                     .testTag("public_key"),
             )
-            GlassButton(stringResource(R.string.copy_public_key), onClick = onCopy, modifier = Modifier.testTag("copy_public_key"))
+            AppButton(stringResource(R.string.copy_public_key), onClick = onCopy, modifier = Modifier.testTag("copy_public_key"))
         }
     }
 }
@@ -308,20 +310,20 @@ private fun ImportKeyDialog(initial: String, onDismiss: () -> Unit, onImport: (S
     var name by remember { mutableStateOf("") }
     var text by remember { mutableStateOf(initial) }
     var passphrase by remember { mutableStateOf("") }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_key)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassField(name, { name = it }, label = { Text(stringResource(R.string.key_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                GlassField(
+                AppTextField(name, { name = it }, label = { Text(stringResource(R.string.key_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                AppTextField(
                     text, { text = it },
                     label = { Text(stringResource(R.string.private_key)) },
                     placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp),
                 )
-                GlassField(
+                AppTextField(
                     passphrase, { passphrase = it },
                     label = { Text(stringResource(R.string.passphrase_optional)) },
                     singleLine = true,
@@ -354,12 +356,12 @@ private fun CertificateDialog(app: BelltermApp, identity: Identity, onDismiss: (
         -1L, Long.MAX_VALUE -> "∞"
         else -> if (seconds < 0) "∞" else format.format(Date(seconds * 1000))
     }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.certificate_for, identity.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassField(
+                AppTextField(
                     text, { text = it },
                     placeholder = { Text("ssh-ed25519-cert-v01@openssh.com AAAA…") },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

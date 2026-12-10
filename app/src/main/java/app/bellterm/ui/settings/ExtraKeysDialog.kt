@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.bellterm.R
 import app.bellterm.data.ExtraKeyId
-import app.bellterm.ui.glass.GlassAlertDialog
+import app.bellterm.ui.glass.AppAlertDialog
 import app.bellterm.ui.terminal.extraKey
 
 /** Reordering stays in Settings, away from taps and holds used to type in the terminal. */
@@ -40,7 +40,7 @@ internal fun ExtraKeysDialog(initial: List<ExtraKeyId>, onSave: (List<ExtraKeyId
             order = order.toMutableList().apply { add(destination, removeAt(index)) }
         }
     }
-    GlassAlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.extra_key_order)) },
         text = {

@@ -77,16 +77,16 @@ import app.bellterm.data.AppLanguages
 import app.bellterm.data.ReleaseNotes
 import app.bellterm.data.ThemeMode
 import app.bellterm.data.UpdateState
-import app.bellterm.ui.components.Group
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.components.ItemRow
-import app.bellterm.ui.components.Pill
-import app.bellterm.ui.components.SectionHeader
+import app.bellterm.ui.glass.Pill
+import app.bellterm.ui.glass.SectionHeader
 import app.bellterm.ui.components.rememberOpenDownload
-import app.bellterm.ui.glass.GlassAlertDialog
-import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassDivider
+import app.bellterm.ui.glass.AppAlertDialog
+import app.bellterm.ui.glass.AppButton
+import app.bellterm.ui.glass.AppDivider
 import app.bellterm.ui.glass.GlassScreen
-import app.bellterm.ui.glass.GlassSegmented
+import app.bellterm.ui.glass.AppSegmentedControl
 import app.bellterm.ui.glass.IconBadge
 import app.bellterm.ui.glass.pressScale
 import app.bellterm.ui.terminal.FontChoice
@@ -128,20 +128,20 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
         LazyColumn(contentPadding = padding, modifier = Modifier.testTag("settings")) {
             item { SectionHeader(stringResource(R.string.section_appearance)) }
             item {
-                Group {
+                AppGroup {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         ThemeModePicker(settings.themeMode, Modifier.testTag("app_theme")) { mode ->
                             app.settings.update { it.copy(themeMode = mode) }
                         }
                     }
-                    GlassDivider()
+                    AppDivider()
                     LanguagePicker()
                 }
             }
 
             item {
-                Group(Modifier.padding(top = 12.dp)) {
+                AppGroup(Modifier.padding(top = 12.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.terminal_theme_mode), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         ThemeModePicker(settings.terminalThemeMode, Modifier.testTag("terminal_theme")) { mode ->
@@ -163,9 +163,9 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
             item { SectionHeader(stringResource(R.string.section_font)) }
             item {
                 val choices = remember(fontChanges) { app.fonts.choices() }
-                Group {
+                AppGroup {
                     choices.forEachIndexed { index, choice ->
-                        if (index > 0) GlassDivider()
+                        if (index > 0) AppDivider()
                         FontRow(
                             app = app,
                             choice = choice,
@@ -191,9 +191,9 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                             },
                         )
                     }
-                    GlassDivider()
+                    AppDivider()
                     Box(Modifier.padding(14.dp)) {
-                        GlassButton(
+                        AppButton(
                             stringResource(R.string.import_font),
                             onClick = { fontPicker.launch(arrayOf("font/*", "application/octet-stream", "*/*")) },
                             icon = Icons.Default.Add,
@@ -202,7 +202,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                 }
             }
             item {
-                Group(Modifier.padding(top = 12.dp)) {
+                AppGroup(Modifier.padding(top = 12.dp)) {
                     Column(Modifier.padding(18.dp)) {
                         Text(stringResource(R.string.font_size, settings.fontSize.toInt()), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         Slider(
@@ -218,7 +218,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
 
             item { SectionHeader(stringResource(R.string.section_terminal)) }
             item {
-                Group(Modifier.padding(bottom = 12.dp)) {
+                AppGroup(Modifier.padding(bottom = 12.dp)) {
                     ItemRow(
                         title = stringResource(R.string.extra_key_order),
                         detail = stringResource(R.string.extra_key_order_summary),
@@ -227,18 +227,18 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                 }
             }
             item {
-                Group {
+                AppGroup {
                     ItemRow(
                         title = stringResource(R.string.vibrate_on_bell),
-                        leading = { IconBadge(Icons.Default.Notifications, Color(0xFFF08A3C)) },
+                        leading = { IconBadge(Icons.Default.Notifications) },
                         onClick = { app.settings.update { it.copy(vibrateOnBell = !it.vibrateOnBell) } },
                         trailing = { Switch(settings.vibrateOnBell, { on -> app.settings.update { it.copy(vibrateOnBell = on) } }) },
                     )
-                    GlassDivider()
+                    AppDivider()
                     ItemRow(
                         title = stringResource(R.string.keep_screen_on),
                         detail = stringResource(R.string.keep_screen_on_help),
-                        leading = { IconBadge(Icons.Default.Face, Color(0xFF4A8CF0)) },
+                        leading = { IconBadge(Icons.Default.Face) },
                         onClick = { app.settings.update { it.copy(keepScreenOn = !it.keepScreenOn) } },
                         trailing = { Switch(settings.keepScreenOn, { on -> app.settings.update { it.copy(keepScreenOn = on) } }) },
                     )
@@ -247,17 +247,17 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
 
             item { SectionHeader(stringResource(R.string.section_about)) }
             item {
-                Group {
+                AppGroup {
                     ItemRow(
                         title = stringResource(R.string.app_name),
-                        leading = { IconBadge(Icons.Default.Info, Color(0xFF2F9E9A)) },
+                        leading = { IconBadge(Icons.Default.Info) },
                         detail = stringResource(R.string.about_text, context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""),
                     )
                     if (app.updates.enabled) {
-                        GlassDivider()
+                        AppDivider()
                         ItemRow(
                             title = stringResource(R.string.check_updates),
-                            leading = { IconBadge(Icons.Default.Refresh, Color(0xFF3FB868)) },
+                            leading = { IconBadge(Icons.Default.Refresh) },
                             detail = when (val state = update) {
                                 UpdateState.Idle -> null
                                 UpdateState.Checking -> stringResource(R.string.update_checking)
@@ -280,17 +280,17 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                             },
                         )
                     }
-                    GlassDivider()
+                    AppDivider()
                     ItemRow(
                         title = stringResource(R.string.changelog),
-                        leading = { IconBadge(Icons.Default.Star, Color(0xFFE0A030)) },
+                        leading = { IconBadge(Icons.Default.Star) },
                         onClick = { changelog = true },
                         chevron = true,
                     )
-                    GlassDivider()
+                    AppDivider()
                     ItemRow(
                         title = stringResource(R.string.licenses),
-                        leading = { IconBadge(Icons.AutoMirrored.Filled.List, Color(0xFF8A8F98)) },
+                        leading = { IconBadge(Icons.AutoMirrored.Filled.List) },
                         onClick = { licenses = true },
                         chevron = true,
                     )
@@ -304,7 +304,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
         val releases = remember(chinese) { ReleaseNotes.load(context, if (chinese) "zh" else "en") }
         val installed = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
         val uris = LocalUriHandler.current
-        GlassAlertDialog(
+        AppAlertDialog(
             onDismissRequest = { changelog = false },
             title = { Text(stringResource(R.string.changelog)) },
             text = {
@@ -352,7 +352,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
                 context.assets.open(path).bufferedReader().use { it.readText() }
             }
         }
-        GlassAlertDialog(
+        AppAlertDialog(
             onDismissRequest = { licenses = false },
             title = { Text(stringResource(R.string.licenses)) },
             text = {
@@ -365,7 +365,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
 
 @Composable
 private fun ThemeModePicker(mode: ThemeMode, modifier: Modifier, onSelect: (ThemeMode) -> Unit) {
-    GlassSegmented(
+    AppSegmentedControl(
         options = ThemeMode.entries.map {
             stringResource(when (it) {
                 ThemeMode.System -> R.string.theme_system
@@ -491,7 +491,7 @@ private fun LanguagePicker() {
     val current = remember(context) { AppLanguages.current(context) }
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        GlassSegmented(
+        AppSegmentedControl(
             options = AppLanguage.entries.map {
                 stringResource(when (it) {
                     AppLanguage.System -> R.string.language_system
