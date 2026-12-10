@@ -15,6 +15,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +56,7 @@ import app.bellterm.ui.theme.BelltermTheme
 import app.bellterm.ui.theme.belltermColorScheme
 import app.bellterm.ui.theme.TerminalSchemes
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color as ComposeColor
 
 class MainActivity : ComponentActivity() {
     private val opened = mutableStateOf<Pair<String, String?>?>(null)
@@ -115,6 +119,9 @@ class MainActivity : ComponentActivity() {
         var askPasswords by rememberSaveable { mutableStateOf<String?>(null) }
         val connections by app.connections.collectAsState()
         val preferences by app.settings.settings.collectAsState()
+        opened.value?.let { (nodeId, _) ->
+            if (connections.containsKey(nodeId) && screen != "session:$nodeId") screen = "session:$nodeId"
+        }
         val terminalScheme = TerminalSchemes.forSettings(preferences, isSystemInDarkTheme())
         val inSession = screen.startsWith("session:")
         val barsDark = if (inSession) terminalScheme.dark else dark
@@ -133,11 +140,9 @@ class MainActivity : ComponentActivity() {
 
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-        opened.value?.let { (nodeId, _) ->
-            if (connections.containsKey(nodeId) && screen != "session:$nodeId") screen = "session:$nodeId"
-        }
-
         fun open(node: Node) {
+            // A manual host switch supersedes the previous notification's destination.
+            opened.value = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -160,12 +165,18 @@ class MainActivity : ComponentActivity() {
         }
         val home = { screen = "nodes" }
 
-        // Screens cross-fade with a slight zoom, as COUI pages do.
+        // Keep the navigator itself opaque in the destination's palette. A dark
+        // terminal must never reveal the light app background between sessions.
         AnimatedContent(
             targetState = screen,
+            modifier = Modifier.fillMaxSize().background(ComposeColor(windowBackground)),
             transitionSpec = {
-                (fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith
-                    (fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 1.02f))
+                if (initialState.startsWith("session:") && targetState.startsWith("session:")) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    (fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith
+                        (fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 1.02f))
+                }
             },
             label = "screen",
         ) { target ->
@@ -177,9 +188,17 @@ class MainActivity : ComponentActivity() {
                 target.startsWith("edit:") -> NodeEditor(app, app.nodes.get(target.removePrefix("edit:").ifEmpty { null }), onDone = home)
                 target.startsWith("session:") -> {
                     val nodeId = target.removePrefix("session:")
-                    val connection = connections[nodeId]
+                    // Navigation can precede collection of connect()'s new map.
+                    // Keep observing replacements, and use the current app map until collected.
+                    val connection = connections[nodeId] ?: app.connection(nodeId)
                     if (connection == null) {
-                        screen = "nodes"
+                        LaunchedEffect(target, screen) {
+                            // Outgoing animated pages must not navigate the active page.
+                            if (screen == target && app.connection(nodeId) == null) {
+                                if (opened.value?.first == nodeId) opened.value = null
+                                screen = "nodes"
+                            }
+                        }
                     } else {
                         SessionScreen(
                             app = app,
