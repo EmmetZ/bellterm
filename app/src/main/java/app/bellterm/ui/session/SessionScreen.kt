@@ -299,7 +299,6 @@ fun SessionScreen(
                                 dark = dark,
                                 onDrawer = { terminal?.hideKeyboard(); scope.launch { drawer.open() } },
                                 onTab = { connection.focusTab(it) },
-                                onNewTab = { workspace?.let { prompt = Prompt.NewTab(it.id) } },
                                 onRename = { prompt = Prompt.RenameTab(it.id, it.label) },
                                 onClose = { prompt = Prompt.CloseTab(it.id, it.label) },
                             ) {
@@ -527,7 +526,7 @@ private fun SessionMenu(
         item(if (zoomed) R.string.unzoom_pane else R.string.zoom_pane, Icons.Default.Search, pane != null) { pane?.let(connection::toggleZoom) }
         item(R.string.close_pane, Icons.Default.Close, pane != null, destructive = true) { pane?.let { onPrompt(Prompt.ClosePane(it)) } }
         divider()
-        item(R.string.new_tab, Icons.Default.Add, workspaceId != null) { workspaceId?.let(connection::newTab) }
+        item(R.string.new_tab, Icons.Default.Add, workspaceId != null) { workspaceId?.let { onPrompt(Prompt.NewTab(it)) } }
         item(R.string.rename_tab, Icons.Default.Edit, tabId != null) { tabId?.let { onPrompt(Prompt.RenameTab(it, tabLabel.orEmpty())) } }
         item(R.string.close_tab, Icons.Default.Close, tabId != null, destructive = true) { tabId?.let { onPrompt(Prompt.CloseTab(it, tabLabel.orEmpty())) } }
         divider()

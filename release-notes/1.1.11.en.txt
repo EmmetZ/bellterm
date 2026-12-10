@@ -1,0 +1,1 @@
+Open New tab from the terminal menu to name a tab or let Herdr number it. Removing the toolbar button leaves more room for tabs.

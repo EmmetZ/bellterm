@@ -233,7 +233,8 @@ class GlassUiTest {
         assertTrue("the tab is still there", device.wait(Until.hasObject(By.res("tab:$label")), TIMEOUT))
 
         // The new-tab dialog opens and is dismissed; the user's session is never changed.
-        need(By.res("session:new_tab")).click()
+        need(By.res("session:more")).click()
+        need(By.text(string(R.string.new_tab))).click()
         need(By.text(string(R.string.tab_name)))
         shot("17_new_tab_dialog")
         need(By.text(string(android.R.string.cancel))).click()

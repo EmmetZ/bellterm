@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
@@ -76,7 +75,6 @@ internal fun SessionToolbar(
     dark: Boolean,
     onDrawer: () -> Unit,
     onTab: (String) -> Unit,
-    onNewTab: () -> Unit,
     onRename: (Tab) -> Unit,
     onClose: (Tab) -> Unit,
     actions: @Composable () -> Unit,
@@ -111,7 +109,6 @@ internal fun SessionToolbar(
                 accent = accent,
                 dark = dark,
                 onTab = onTab,
-                onNewTab = onNewTab,
                 onRename = onRename,
                 onClose = onClose,
                 modifier = Modifier.weight(1f),
@@ -185,7 +182,6 @@ private fun TabStrip(
     accent: Color,
     dark: Boolean,
     onTab: (String) -> Unit,
-    onNewTab: () -> Unit,
     onRename: (Tab) -> Unit,
     onClose: (Tab) -> Unit,
     modifier: Modifier = Modifier,
@@ -195,69 +191,62 @@ private fun TabStrip(
     val selected = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     LaunchedEffect(selected, tabs.size) { list.animateScrollToItem(selected) }
     val accentText = if (dark) lerp(accent, Color.White, 0.35f) else lerp(accent, Color.Black, 0.2f)
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val tabWidth = minOf(144.dp, (maxWidth - 4.dp).coerceAtLeast(1.dp))
-            LazyRow(
-                state = list,
-                modifier = Modifier.fillMaxWidth().height(40.dp)
-                    .padding(horizontal = 2.dp).testTag("session:tabs"),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
-                    val chosen = t.id == selectedId
-                    val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.22f else 0.12f) else Color.Transparent, label = "tab")
-                    val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
-                    var menu by remember { mutableStateOf(false) }
-                    Box(
-                        Modifier.height(40.dp)
+    BoxWithConstraints(modifier) {
+        val tabWidth = minOf(144.dp, (maxWidth - 4.dp).coerceAtLeast(1.dp))
+        LazyRow(
+            state = list,
+            modifier = Modifier.fillMaxWidth().height(40.dp)
+                .padding(horizontal = 2.dp).testTag("session:tabs"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
+                val chosen = t.id == selectedId
+                val fill by animateColorAsState(if (chosen) accent.copy(alpha = if (dark) 0.22f else 0.12f) else Color.Transparent, label = "tab")
+                val text by animateColorAsState(if (chosen) accentText else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabText")
+                var menu by remember { mutableStateOf(false) }
+                Box(
+                    Modifier.height(40.dp)
+                        .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
+                        .clip(RoundedCornerShape(8.dp))
+                        .semantics { this.selected = chosen }
+                        .combinedClickable(
+                            role = Role.Tab,
+                            onClick = { onTab(t.id) },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menu = true
+                            },
+                            onLongClickLabel = stringResource(R.string.more),
+                        )
+                        .testTag("tab:${t.label}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        Modifier.height(32.dp)
                             .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
-                            .clip(RoundedCornerShape(8.dp))
-                            .semantics { this.selected = chosen }
-                            .combinedClickable(
-                                role = Role.Tab,
-                                onClick = { onTab(t.id) },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menu = true
-                                },
-                                onLongClickLabel = stringResource(R.string.more),
-                            )
-                            .testTag("tab:${t.label}"),
-                        contentAlignment = Alignment.Center,
+                            .clip(RoundedCornerShape(8.dp)).background(fill)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     ) {
-                        Row(
-                            Modifier.height(32.dp)
-                                .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
-                                .clip(RoundedCornerShape(8.dp)).background(fill)
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                        ) {
-                            if (t.status != AgentStatus.Unknown) {
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(t.status.color()))
-                            }
-                            Text(
-                                t.label,
-                                color = text,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        if (t.status != AgentStatus.Unknown) {
+                            Box(Modifier.size(5.dp).clip(CircleShape).background(t.status.color()))
                         }
-                        GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
-                            GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
-                        }
+                        Text(
+                            t.label,
+                            color = text,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        GlassMenuItem(stringResource(R.string.rename_tab), Icons.Default.Edit, onClick = { menu = false; onRename(t) })
+                        GlassMenuItem(stringResource(R.string.close_tab), Icons.Default.Close, onClick = { menu = false; onClose(t) }, destructive = true)
                     }
                 }
             }
         }
-        SessionIconButton(Icons.Default.Add, stringResource(R.string.new_tab), onClick = onNewTab, modifier = Modifier.testTag("session:new_tab"))
     }
 }

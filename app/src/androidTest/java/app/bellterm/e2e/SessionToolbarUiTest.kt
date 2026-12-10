@@ -48,7 +48,6 @@ class SessionToolbarUiTest {
         val labels = listOf("A very long terminal tab title that must not take over the toolbar") + (1..12).map { "Tab $it" }
         val tabs = labels.mapIndexed { index, label -> Tab("$index", "workspace", index, label, false, index == 0, AgentStatus.Idle) }
         var selected by mutableStateOf("0")
-        var newTabs = 0
         var drawers = 0
         var menus = 0
         var renamed: String? = null
@@ -65,7 +64,6 @@ class SessionToolbarUiTest {
                         dark = true,
                         onDrawer = { drawers++ },
                         onTab = { selected = it },
-                        onNewTab = { newTabs++ },
                         onRename = { renamed = it.id },
                         onClose = { closed = it.id },
                     ) {
@@ -84,12 +82,11 @@ class SessionToolbarUiTest {
         compose.onNodeWithTag("session:tabs").performScrollToNode(hasTestTag("tab:Tab 12"))
         compose.onNodeWithTag("tab:Tab 12").performClick()
         compose.onNodeWithTag("tab:Tab 12").assertIsSelected().assertIsDisplayed()
-        compose.onNodeWithTag("session:new_tab").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("session:new_tab").assertDoesNotExist()
         compose.onNodeWithTag("session:drawer").performClick()
         compose.onNodeWithTag("session:more").performClick()
         compose.runOnIdle {
             assertEquals("12", selected)
-            assertEquals(1, newTabs)
             assertEquals(1, drawers)
             assertEquals(1, menus)
         }

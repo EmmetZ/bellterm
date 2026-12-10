@@ -19,7 +19,7 @@ loader only supports from Android 10.
 | --- | --- |
 | Host and session | **Nodes** on the start screen, grouped and searchable, each with a colour label; tap one to attach. A node's group is typed, picked from the groups in use, or left blank in the node editor. Each node names a Herdr session (`default` unless you use named sessions). |
 | Workspaces | The navigation drawer (☰), with branch, ahead/behind, linked worktree, and the daemon's status dot. **New workspace** at the bottom. The drawer lists workspaces and agents; tabs are switched from the tab row. |
-| Tabs | The compact tab strip in the top bar, with each tab's status dot; **+** opens a new tab, named as you type it or numbered by Herdr when left blank. |
+| Tabs | The compact tab strip in the top bar shows each tab's status dot. Open **⋮ → New tab** to name a tab or leave its name blank for Herdr to number it. |
 | Panes | Drawn as Herdr lays them out. Tap a pane to focus it; split, zoom, and close from the ⋮ menu. |
 | Agents | Listed in the drawer with **Working / Needs input / Done / Idle**; tap one to jump to its pane. When the app is in the background, the daemon's own "needs input" and "finished" notifications become Android notifications. |
 
@@ -107,7 +107,7 @@ Android conventions it follows:
 - The soft keyboard types straight into the focused pane: no suggestions or
   autocorrect, and CJK input methods compose in place at the cursor.
 - A single 44 dp session toolbar keeps the workspace drawer, scrollable tabs,
-  new-tab button, and menu together. Tab targets remain 40 dp high; long
+  and menu together. Tab targets remain 40 dp high; long
   labels truncate, the active tab scrolls into view, and long-press still
   offers Rename and Close. Workspace details stay in the drawer. The session
   toolbar and compact extra-keys row use the terminal colour scheme, while
