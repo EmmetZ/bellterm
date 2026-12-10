@@ -1,6 +1,5 @@
 package app.bellterm.ui.theme
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.bellterm.data.Settings
 import org.json.JSONArray
@@ -24,9 +23,6 @@ data class TerminalScheme(
         .put("cursor", hex(cursor))
         .put("ansi", JSONArray(ansi.map(::hex)))
 
-    /** This scheme with its cursor in [color], the session's node colour. */
-    fun withCursor(color: Color) = copy(cursor = color.toArgb().toLong() and 0xffffff)
-
     private fun hex(color: Long) = "%06x".format(color and 0xffffff)
 }
 
@@ -40,6 +36,10 @@ object TerminalSchemes {
         val dark = settings.terminalThemeMode.isDark(systemDark)
         return byId(if (dark) settings.darkScheme else settings.lightScheme, dark)
     }
+
+    /** Preserve the node's cursor label without changing the selected palette. */
+    internal fun forNode(settings: Settings, systemDark: Boolean, nodeColor: Int): TerminalScheme =
+        forSettings(settings, systemDark).copy(cursor = NodeColors.of(nodeColor).toArgb().toLong() and 0xffffff)
 
     val all: List<TerminalScheme> = listOf(
         // keep-sorted start

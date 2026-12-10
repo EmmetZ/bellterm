@@ -1,0 +1,1 @@
+Restore the selected terminal palette on the session toolbar, extra keys, drawer, and menus, and restore the original terminal text selection colour.

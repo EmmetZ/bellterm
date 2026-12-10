@@ -75,9 +75,9 @@ loader only supports from Android 10.
 - The application uses cool grey and white in light mode, and deep blue-grey
   in dark mode, with blue actions, compact solid node cards, and a
   progressively blurred top bar built on [coui-blur](https://github.com/suqi8/coui).
-  The application theme can follow the system or use a fixed mode and also
-  colours the session toolbar, drawer, menus, and extra keys.
-- Terminal content has its own System, Light, and Dark settings.
+  The application theme can follow the system or use a fixed mode.
+- The terminal has its own System, Light, and Dark settings. Its drawer,
+  toolbar, extra keys, and menus follow the selected terminal palette.
 - English and Simplified Chinese. **Settings > Language** follows the system by
   default (any Chinese system locale gets Chinese) or pins one; on Android 13
   and later the choice is the system's per-app language, also under the app's

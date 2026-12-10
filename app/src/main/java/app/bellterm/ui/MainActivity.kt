@@ -27,7 +27,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,8 +52,11 @@ import app.bellterm.ui.nodes.NodesScreen
 import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.settings.SettingsScreen
 import app.bellterm.ui.theme.BelltermTheme
+import app.bellterm.ui.theme.TerminalScheme
+import app.bellterm.ui.theme.TerminalSchemes
 import app.bellterm.ui.theme.belltermColorScheme
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color as ComposeColor
 
 class MainActivity : ComponentActivity() {
     private val opened = mutableStateOf<Pair<String, String?>?>(null)
@@ -68,27 +70,23 @@ class MainActivity : ComponentActivity() {
         val initialDark = app.settings.settings.value.themeMode.isDark(
             resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
         )
-        applyWindowTheme(initialDark)
+        applyWindowTheme(initialDark, belltermColorScheme(initialDark).background.toArgb())
         setContent {
             val settings by app.settings.settings.collectAsState()
-            val dark = settings.themeMode.isDark(isSystemInDarkTheme())
-            DisposableEffect(dark) {
-                applyWindowTheme(dark)
-                onDispose {}
-            }
+            val systemDark = isSystemInDarkTheme()
+            val dark = settings.themeMode.isDark(systemDark)
+            val terminalScheme = TerminalSchemes.forSettings(settings, systemDark)
             BelltermTheme(dark = dark) {
                 // Test tags double as resource ids, so UiAutomator end-to-end tests can find them.
-                // Fade/scale transitions expose their parent. Keep this opaque
-                // and outside AnimatedContent, including the system-bar insets.
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).semantics { testTagsAsResourceId = true }) {
-                    Root(app)
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    Root(app, dark, terminalScheme)
                 }
             }
         }
     }
 
-    private fun applyWindowTheme(dark: Boolean) {
-        window.setBackgroundDrawable(ColorDrawable(belltermColorScheme(dark).background.toArgb()))
+    private fun applyWindowTheme(dark: Boolean, background: Int) {
+        window.setBackgroundDrawable(ColorDrawable(background))
         val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
@@ -121,12 +119,23 @@ class MainActivity : ComponentActivity() {
      * `session:<id>`, `edit:<id>` or `edit:`, `import`, `keys`, `known`, `settings`.
      */
     @Composable
-    private fun Root(app: BelltermApp) {
+    private fun Root(app: BelltermApp, appDark: Boolean, terminalScheme: TerminalScheme) {
         var screen by rememberSaveable { mutableStateOf("nodes") }
         var askPasswords by rememberSaveable { mutableStateOf<String?>(null) }
         val connections by app.connections.collectAsState()
         opened.value?.let { (nodeId, _) ->
             if (connections.containsKey(nodeId) && screen != "session:$nodeId") screen = "session:$nodeId"
+        }
+        val session = screen.startsWith("session:")
+        val barsDark = if (session) terminalScheme.dark else appDark
+        val windowBackground = if (session) {
+            (0xff000000 or terminalScheme.background).toInt()
+        } else {
+            belltermColorScheme(appDark).background.toArgb()
+        }
+        DisposableEffect(barsDark, windowBackground) {
+            applyWindowTheme(barsDark, windowBackground)
+            onDispose {}
         }
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -157,7 +166,8 @@ class MainActivity : ComponentActivity() {
 
         AnimatedContent(
             targetState = screen,
-            modifier = Modifier.fillMaxSize(),
+            // Keep transitions opaque in the destination's palette.
+            modifier = Modifier.fillMaxSize().background(ComposeColor(windowBackground)),
             transitionSpec = {
                 if (initialState.startsWith("session:") && targetState.startsWith("session:")) {
                     EnterTransition.None togetherWith ExitTransition.None
@@ -191,6 +201,7 @@ class MainActivity : ComponentActivity() {
                         SessionScreen(
                             app = app,
                             connection = connection,
+                            scheme = terminalScheme,
                             focusPane = opened.value?.takeIf { it.first == nodeId }?.second,
                             onLeave = {
                                 opened.value = null

@@ -1,6 +1,7 @@
 package app.bellterm.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -9,8 +10,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +112,72 @@ private val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }
 
 @Composable
 fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val colors = belltermColorScheme(dark)
+    ThemedContent(dark, belltermColorScheme(dark), content)
+}
+
+fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppScheme
+
+/** Apply the selected terminal palette to the session's shared controls. */
+@Composable
+internal fun TerminalChromeTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
+    val colors = remember(scheme) { terminalChromeColorScheme(scheme) }
+    ThemedContent(scheme.dark, colors, content)
+}
+
+internal fun terminalChromeColorScheme(scheme: TerminalScheme): ColorScheme {
+    val background = Color(0xff000000 or scheme.background)
+    val foreground = Color(0xff000000 or scheme.foreground)
+    val blue = Color(0xff000000 or scheme.ansi[4])
+    val selection = lerp(background, blue, 0.20f)
+    val raised = lerp(background, foreground, 0.12f)
+    val accent = lerp(foreground, blue, 0.25f).readableOn(raised)
+    val text = foreground.readableOn(raised)
+    val base = if (scheme.dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = background.readableOn(accent),
+        primaryContainer = selection,
+        onPrimaryContainer = foreground.readableOn(selection),
+        background = background,
+        onBackground = text,
+        surface = background,
+        onSurface = text,
+        surfaceVariant = lerp(background, foreground, 0.08f),
+        onSurfaceVariant = lerp(foreground, background, 0.15f).readableOn(raised),
+        surfaceTint = accent,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = lerp(background, foreground, 0.04f),
+        surfaceContainer = lerp(background, foreground, 0.06f),
+        surfaceContainerHigh = lerp(background, foreground, 0.08f),
+        surfaceContainerHighest = raised,
+        outline = lerp(background, foreground, 0.5f),
+        outlineVariant = lerp(background, foreground, 0.23f),
+        inverseSurface = foreground,
+        inverseOnSurface = background.readableOn(foreground),
+        inversePrimary = selection.readableOn(foreground),
+    )
+}
+
+/** Low-contrast terminal palettes still need readable labels on Android controls. */
+private fun Color.readableOn(background: Color): Color {
+    val surface = background.luminance() + 0.05f
+    fun contrast(color: Color): Float {
+        val text = color.luminance() + 0.05f
+        return maxOf(text, surface) / minOf(text, surface)
+    }
+    if (contrast(this) >= 4.5f) return this
+    val target = if (contrast(Color.Black) >= contrast(Color.White)) Color.Black else Color.White
+    var low = 0f
+    var high = 1f
+    repeat(8) {
+        val midpoint = (low + high) / 2
+        if (contrast(lerp(this, target, midpoint)) < 4.5f) low = midpoint else high = midpoint
+    }
+    return lerp(this, target, high)
+}
+
+@Composable
+private fun ThemedContent(dark: Boolean, colors: ColorScheme, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, shapes = BelltermShapes, typography = BelltermTypography) {
         CompositionLocalProvider(
             LocalContentColor provides colors.onSurface,
@@ -117,8 +186,6 @@ fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
         )
     }
 }
-
-fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppScheme
 
 @Composable
 internal fun AgentStatus.color(): Color = when (this) {

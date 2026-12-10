@@ -22,7 +22,6 @@ import app.bellterm.data.SettingsStore
 import app.bellterm.data.UpdateChecker
 import app.bellterm.service.ConnectionService
 import app.bellterm.ui.terminal.FontManager
-import app.bellterm.ui.theme.NodeColors
 import app.bellterm.ui.theme.TerminalScheme
 import app.bellterm.ui.theme.TerminalSchemes
 import kotlinx.coroutines.CoroutineScope
@@ -87,10 +86,11 @@ class BelltermApp : Application() {
     }
 
     private fun terminalScheme(node: Node) =
-        TerminalSchemes.forSettings(
+        TerminalSchemes.forNode(
             settings.settings.value,
             resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
-        ).withCursor(NodeColors.of(node.color))
+            node.color,
+        )
 
     private fun refreshTerminalThemes() {
         _connections.value.values.forEach { connection ->

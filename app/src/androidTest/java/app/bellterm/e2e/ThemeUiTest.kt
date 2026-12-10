@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import app.bellterm.BelltermApp
 import app.bellterm.R
+import app.bellterm.core.RenderFrame
 import app.bellterm.data.Settings
 import app.bellterm.data.SettingsStore
 import app.bellterm.data.ThemeMode
@@ -127,15 +128,37 @@ class ThemeUiTest {
     }
 
     @Test
-    fun terminalUsesSelectedBackgroundBeforeItsFirstFrame() {
+    fun terminalUsesSelectedBackgroundAndTheFrameCursorColour() {
         compose.runOnUiThread {
-            val terminal = TerminalView(compose.activity, belltermColorScheme(false).primary.toArgb())
+            val terminal = TerminalView(compose.activity)
             terminal.layout(0, 0, 20, 20)
-            for (color in listOf(0xfffbfaf7.toInt(), 0xff002b36.toInt())) {
-                terminal.emptyBackground = color
+            for (dark in listOf(false, true)) {
+                val scheme = TerminalSchemes.forNode(
+                    Settings(terminalThemeMode = ThemeMode.System, lightScheme = "github-light", darkScheme = "nord"),
+                    systemDark = dark,
+                    nodeColor = 1,
+                )
+                val background = (0xff000000 or scheme.background).toInt()
+                val expectedCursor = 0xffe5674f.toInt()
+                terminal.frame = null
+                terminal.emptyBackground = background
                 val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
                 terminal.draw(Canvas(bitmap))
-                assertEquals(color, bitmap.getPixel(10, 10))
+                assertEquals(background, bitmap.getPixel(10, 10))
+                terminal.frame = RenderFrame(
+                    cols = 1,
+                    rows = 1,
+                    cursor = RenderFrame.Cursor(0, 0, visible = true, shape = RenderFrame.CURSOR_BLOCK),
+                    foreground = (0xff000000 or scheme.foreground).toInt(),
+                    background = background,
+                    cursorColor = (0xff000000 or scheme.cursor).toInt(),
+                    popup = null,
+                    panes = emptyList(),
+                    splits = emptyList(),
+                    runs = emptyList(),
+                )
+                terminal.draw(Canvas(bitmap))
+                assertEquals(expectedCursor, bitmap.getPixel(0, 0))
                 bitmap.recycle()
             }
         }

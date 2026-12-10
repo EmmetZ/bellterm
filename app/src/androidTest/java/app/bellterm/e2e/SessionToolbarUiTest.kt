@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import app.bellterm.BelltermApp
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
@@ -41,7 +43,7 @@ import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
 import app.bellterm.ui.theme.TerminalSchemes
-import app.bellterm.ui.theme.belltermColorScheme
+import app.bellterm.ui.theme.terminalChromeColorScheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -106,15 +108,21 @@ class SessionToolbarUiTest {
     }
 
     @Test
-    fun sessionControlsFollowTheAppWhileTheCanvasFollowsTheTerminalScheme() {
-        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as BelltermApp
+    fun sessionControlsAndCanvasFollowTheTerminalScheme() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as BelltermApp
+        val device = UiDevice.getInstance(instrumentation)
         val original = app.settings.settings.value
         val connection = Connection(Node(name = "Preview", address = "example.invalid", user = "dev"))
         var appDark by mutableStateOf(false)
         try {
             compose.setContent {
+                val settings by app.settings.settings.collectAsState()
                 BelltermTheme(dark = appDark) {
-                    SessionScreen(app, connection, focusPane = null, onLeave = {}, onOpen = {})
+                    SessionScreen(
+                        app, connection, TerminalSchemes.forSettings(settings, systemDark = false),
+                        focusPane = null, onLeave = {}, onOpen = {},
+                    )
                 }
             }
             for (dark in listOf(false, true)) {
@@ -128,14 +136,22 @@ class SessionToolbarUiTest {
                         )
                     }
                 }
-                val appSurface = belltermColorScheme(dark).surfaceContainerHigh.toArgb()
                 val terminal = TerminalSchemes.forSettings(app.settings.settings.value, systemDark = false)
                 val terminalBackground = (0xff000000 or terminal.background).toInt()
                 for (tag in listOf("session:title", "extra_keys", "terminal")) {
                     val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
                     val actual = pixels[pixels.width - 1, pixels.height / 2].toArgb()
-                    assertEquals("appDark=$dark $tag", if (tag == "terminal") terminalBackground else appSurface, actual)
+                    assertEquals("appDark=$dark $tag", terminalBackground, actual)
                 }
+                compose.onNodeWithTag("session:drawer").performClick()
+                val drawer = compose.onNodeWithTag("session:drawer_sheet").captureToImage().toPixelMap()
+                assertEquals(
+                    "appDark=$dark drawer",
+                    terminalChromeColorScheme(terminal).surfaceContainerHigh.toArgb(),
+                    drawer[1, drawer.height / 2].toArgb(),
+                )
+                device.pressBack()
+                compose.waitForIdle()
             }
         } finally {
             compose.runOnIdle { app.settings.update { original } }

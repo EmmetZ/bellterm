@@ -82,7 +82,7 @@ fun extraKey(id: ExtraKeyId): ExtraKey = extraKeysById.getValue(id)
 /**
  * The row of keys a phone keyboard lacks. Shift, Ctrl and Alt latch for the next key
  * or character, as on Termux; arrows and paging keys repeat while held. Keys
- * use the application selection colour for latched modifiers.
+ * use the session palette for latched modifiers.
  */
 @Composable
 fun ExtraKeysRow(
@@ -102,7 +102,7 @@ fun ExtraKeysRow(
     Box(
         Modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainerHigh)
+            .background(colors.surface)
             .drawBehind { drawRect(colors.outlineVariant, size = size.copy(height = 1.dp.toPx())) }
             .then(modifier)
             .testTag("extra_keys"),

@@ -37,4 +37,15 @@ class TerminalThemeTest {
             TerminalSchemes.forSettings(settings.copy(themeMode = ThemeMode.Dark, terminalThemeMode = ThemeMode.Light, lightScheme = "removed"), true).id,
         )
     }
+
+    @Test
+    fun nodeCursorColourKeepsTheRestOfTheSelectedPalette() {
+        for (dark in listOf(false, true)) {
+            val settings = Settings(lightScheme = "github-light", darkScheme = "nord")
+            val palette = TerminalSchemes.forSettings(settings, systemDark = dark)
+            val nodePalette = TerminalSchemes.forNode(settings, systemDark = dark, nodeColor = 1)
+            assertEquals(palette.copy(cursor = 0xe5674f), nodePalette)
+            assertEquals("e5674f", nodePalette.toJson().getString("cursor"))
+        }
+    }
 }

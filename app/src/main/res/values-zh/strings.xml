@@ -201,7 +201,7 @@
     <string name="section_appearance">外观</string>
     <string name="theme_mode">应用主题</string>
     <string name="terminal_theme_mode">终端主题</string>
-    <string name="terminal_theme_help">设置终端内容区的配色。选择跟随系统时，会根据 Android 的深浅色模式使用下方对应的配色。</string>
+    <string name="terminal_theme_help">设置终端内容区和控件的配色。选择跟随系统时，会根据 Android 的深浅色模式使用下方对应的配色。</string>
     <string name="theme_system">跟随系统</string>
     <string name="language">语言</string>
     <string name="language_system">跟随系统</string>

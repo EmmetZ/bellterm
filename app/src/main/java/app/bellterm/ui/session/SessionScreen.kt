@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,7 +99,8 @@ import app.bellterm.ui.terminal.ExtraKeysRow
 import app.bellterm.ui.terminal.TerminalTypefaces
 import app.bellterm.ui.terminal.TerminalView
 import app.bellterm.ui.terminal.extraKey
-import app.bellterm.ui.theme.TerminalSchemes
+import app.bellterm.ui.theme.TerminalChromeTheme
+import app.bellterm.ui.theme.TerminalScheme
 import app.bellterm.ui.theme.color
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,11 +126,12 @@ internal sealed interface Prompt {
 fun SessionScreen(
     app: BelltermApp,
     connection: Connection,
+    scheme: TerminalScheme,
     focusPane: String?,
     onLeave: () -> Unit,
     /** Opens another node's session, such as a machine from the drawer. */
     onOpen: (Node) -> Unit,
-) {
+) = TerminalChromeTheme(scheme) {
     val context = LocalContext.current
     val settings by app.settings.settings.collectAsState()
     val fontChanges by app.fonts.changes.collectAsState()
@@ -153,9 +153,7 @@ fun SessionScreen(
     var terminal by remember { mutableStateOf<TerminalView?>(null) }
     val node = connection.node
     val colors = MaterialTheme.colorScheme
-    val scheme = TerminalSchemes.forSettings(settings, isSystemInDarkTheme())
     val terminalBackground = (0xff000000 or scheme.background).toInt()
-    val selectionColor = colors.primary.copy(alpha = 0.4f).toArgb()
     // Spelled out rather than produceState, whose lint check misses this assignment.
     var typefaces by remember { mutableStateOf<TerminalTypefaces?>(null) }
     LaunchedEffect(settings.font, fontChanges) { typefaces = app.fonts.typefaces(settings.font) }
@@ -267,7 +265,7 @@ fun SessionScreen(
         },
     ) {
         Column(Modifier.fillMaxSize().background(colors.background).imePadding()) {
-            Column(Modifier.background(colors.surfaceContainerHigh).keepHorizontalGestures().statusBarsPadding()) {
+            Column(Modifier.background(colors.surface).keepHorizontalGestures().statusBarsPadding()) {
                 SessionToolbar(
                     title = workspace?.label ?: node.title,
                     state = state,
@@ -315,7 +313,7 @@ fun SessionScreen(
                             .motionEventSpy { terminal?.prepareTouch(it) }
                             .testTag("terminal"),
                         factory = { ctx ->
-                            TerminalView(ctx, selectionColor).also { view ->
+                            TerminalView(ctx).also { view ->
                                 view.emptyBackground = terminalBackground
                                 view.fontSizeSp = app.settings.settings.value.fontSize
                                 typefaces?.let(view::setTypefaces)
@@ -325,7 +323,6 @@ fun SessionScreen(
                         },
                         update = { view ->
                             view.emptyBackground = terminalBackground
-                            view.selectionColor = selectionColor
                             view.latchedMeta = latched
                             view.frame = frame
                         },
