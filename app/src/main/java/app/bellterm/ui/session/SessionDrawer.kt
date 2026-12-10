@@ -2,7 +2,6 @@ package app.bellterm.ui.session
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
@@ -37,6 +38,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,8 +53,6 @@ import app.bellterm.core.ShellView
 import app.bellterm.core.Workspace
 import app.bellterm.data.Node
 import app.bellterm.ui.components.NodeAvatar
-import app.bellterm.ui.components.Pill
-import app.bellterm.ui.glass.GlassButton
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassMenuItem
 import app.bellterm.ui.glass.menuColor
@@ -78,28 +79,26 @@ fun SessionDrawer(
     /** The host first, then its machines; empty when it saved none. */
     machines: List<MachineRow>,
     onMachine: (MachineRow) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     ModalDrawerSheet(
-        drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp),
+        drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
         drawerContainerColor = menuColor(),
         drawerTonalElevation = 0.dp,
-        modifier = Modifier.testTag("session:drawer_sheet"),
+        modifier = modifier.testTag("session:drawer_sheet"),
     ) {
-        LazyColumn(Modifier.padding(horizontal = 12.dp)) {
+        LazyColumn(Modifier.padding(horizontal = 8.dp)) {
             item {
                 Row(
                     Modifier
-                        .padding(top = 20.dp, bottom = 12.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                        .padding(16.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    NodeAvatar(node.title, node.color, size = 52.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(node.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    NodeAvatar(node.title, node.color, size = 32.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(node.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             node.destination + if (node.session != "default") " · ${node.session}" else "",
                             style = MaterialTheme.typography.bodySmall,
@@ -108,16 +107,21 @@ fun SessionDrawer(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        when (state) {
-                            is Connection.State.Connected -> Pill(
-                                stringResource(R.string.attached_summary, view?.workspaces?.size ?: 0, view?.agents?.size ?: 0),
-                                AgentStatus.Done.color(),
-                                dot = true,
-                            )
-                            is Connection.State.Connecting -> Pill(stringResource(R.string.connecting), AgentStatus.Working.color(), dot = true)
-                            is Connection.State.SettingUp -> Pill(stringResource(R.string.herdr_setup_pill), AgentStatus.Working.color(), dot = true)
-                            else -> Pill(stringResource(R.string.disconnected), MaterialTheme.colorScheme.error, dot = true)
+                        val connectionLabel = when (state) {
+                            is Connection.State.Connected -> stringResource(R.string.attached_summary, view?.workspaces?.size ?: 0, view?.agents?.size ?: 0)
+                            is Connection.State.Connecting -> stringResource(R.string.connecting)
+                            is Connection.State.SettingUp -> stringResource(R.string.herdr_setup_pill)
+                            else -> stringResource(R.string.disconnected)
                         }
+                        Text(
+                            connectionLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when (state) {
+                                is Connection.State.Connected -> AgentStatus.Done.color()
+                                is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
+                                else -> MaterialTheme.colorScheme.error
+                            },
+                        )
                     }
                 }
             }
@@ -144,11 +148,13 @@ fun SessionDrawer(
                 )
             }
             item {
-                GlassButton(
-                    stringResource(R.string.new_workspace),
+                DrawerRow(
+                    selected = false,
+                    accent = accent,
                     onClick = onNewWorkspace,
-                    icon = Icons.Default.Add,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    leading = { Icon(Icons.Default.Add, null, Modifier.size(24.dp), tint = accent) },
+                    title = stringResource(R.string.new_workspace),
+                    detail = null,
                 )
             }
             val agents = view?.agents.orEmpty()
@@ -163,6 +169,7 @@ fun SessionDrawer(
                         leading = { StatusDot(agent.status) },
                         title = agent.displayName,
                         detail = listOfNotNull(statusLabel(agent.status), workspace?.label, agent.title).joinToString(" · "),
+                        detailLines = 2,
                     )
                 }
             }
@@ -180,7 +187,7 @@ fun SessionDrawer(
                     )
                 }
             }
-            item { Spacer(Modifier.size(24.dp)) }
+            item { Spacer(Modifier.size(8.dp)) }
         }
     }
 }
@@ -203,6 +210,7 @@ private fun DrawerRow(
     leading: @Composable () -> Unit,
     title: String,
     detail: String?,
+    detailLines: Int = 1,
     badge: String? = null,
     modifier: Modifier = Modifier,
     /** Actions a long press offers; they receive a callback that closes the menu. */
@@ -214,9 +222,10 @@ private fun DrawerRow(
     Box {
         Row(
             modifier
-                .padding(vertical = 2.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .semantics { this.selected = selected }
                 .background(fill)
                 .combinedClickable(
                     onClick = onClick,
@@ -228,21 +237,21 @@ private fun DrawerRow(
                     },
                     onLongClickLabel = menu?.let { stringResource(R.string.more) },
                 )
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             leading()
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 detail?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = detailLines, overflow = TextOverflow.Ellipsis)
                 }
             }
             badge?.let {
@@ -250,10 +259,7 @@ private fun DrawerRow(
                     it,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
@@ -287,9 +293,9 @@ fun statusLabel(status: AgentStatus): String? = when (status) {
 private fun SectionLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 2.dp),
     )
 }
 

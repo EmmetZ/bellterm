@@ -1,10 +1,12 @@
 package app.bellterm.ui.glass
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,44 +31,57 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
@@ -82,6 +97,8 @@ import io.github.suqi8.coui.kmp.blur.BlurColors
 import io.github.suqi8.coui.kmp.blur.ProgressiveBlur
 import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 val GroupShape = RoundedCornerShape(26.dp)
 val FieldShape = RoundedCornerShape(16.dp)
@@ -163,18 +180,68 @@ fun GlassScreen(
     }
 }
 
-/** Snackbars as dark frosted capsules, readable over any background. */
+/** Small bottom banners; explicit close and a downward drag both release showSnackbar's waiter. */
 @Composable
-fun GlassSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+fun GlassSnackbarHost(
+    state: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    onUserDismiss: (SnackbarData) -> Unit = {},
+) {
+    val currentOnDismiss by rememberUpdatedState(onUserDismiss)
     SnackbarHost(state, modifier) { data ->
-        Snackbar(
-            data,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            shape = RoundedCornerShape(20.dp),
-            containerColor = Color(0xF21C212B),
-            contentColor = Color.White,
-            actionColor = MaterialTheme.colorScheme.inversePrimary,
-        )
+        key(data) {
+            val scope = rememberCoroutineScope()
+            val density = LocalDensity.current
+            var offset by remember { mutableFloatStateOf(0f) }
+            var height by remember { mutableIntStateOf(0) }
+            var returning by remember { mutableStateOf<Job?>(null) }
+            val threshold = maxOf(with(density) { 32.dp.toPx() }, minOf(height * 0.6f, with(density) { 64.dp.toPx() }))
+            fun dismissMessage() {
+                if (state.currentSnackbarData !== data) return
+                currentOnDismiss(data)
+                data.dismiss()
+            }
+            fun snapBack() {
+                returning?.cancel()
+                returning = scope.launch {
+                    animate(initialValue = offset, targetValue = 0f, animationSpec = spring()) { value, _ -> offset = value }
+                }
+            }
+            Snackbar(
+                modifier = Modifier
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .graphicsLayer { translationY = offset }
+                    .onSizeChanged { height = it.height }
+                    .semantics { dismiss { dismissMessage(); true } }
+                    .pointerInput(data, threshold) {
+                        detectVerticalDragGestures(
+                            onDragStart = { returning?.cancel() },
+                            onDragEnd = { if (offset >= threshold) dismissMessage() else snapBack() },
+                            onDragCancel = { snapBack() },
+                        ) { change, amount ->
+                            change.consume()
+                            offset = (offset + amount).coerceAtLeast(0f)
+                        }
+                    },
+                shape = RoundedCornerShape(14.dp),
+                containerColor = Color(0xF21C212B),
+                contentColor = Color.White,
+                action = data.visuals.actionLabel?.let { label ->
+                    {
+                        TextButton(onClick = { if (state.currentSnackbarData === data) data.performAction() }, modifier = Modifier.widthIn(max = 96.dp)) {
+                            Text(label, color = MaterialTheme.colorScheme.inversePrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                },
+                dismissAction = {
+                    IconButton(onClick = { dismissMessage() }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                },
+            ) {
+                Text(data.visuals.message, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

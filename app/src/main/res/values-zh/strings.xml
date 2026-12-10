@@ -243,4 +243,11 @@
     <plurals name="node_count">
         <item quantity="other">%1$d 个节点</item>
     </plurals>
+    <string name="extra_key_order">附加按键顺序</string>
+    <string name="extra_key_order_summary">调整终端底部紧凑按键栏的顺序</string>
+    <string name="extra_key_order_help">将按键向前或向后移动。横向滚动仍可使用全部按键。</string>
+    <string name="restore_defaults">恢复默认顺序</string>
+    <string name="move_key_earlier">将 %1$s 向前移</string>
+    <string name="move_key_later">将 %1$s 向后移</string>
+    <string name="dismiss_notification">关闭消息</string>
 </resources>

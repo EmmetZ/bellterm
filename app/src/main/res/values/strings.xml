@@ -251,4 +251,11 @@
         <item quantity="one">%1$d node</item>
         <item quantity="other">%1$d nodes</item>
     </plurals>
+    <string name="extra_key_order">Extra-key order</string>
+    <string name="extra_key_order_summary">Reorder the compact terminal key row</string>
+    <string name="extra_key_order_help">Move keys earlier or later in the row. All keys remain available by scrolling.</string>
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="move_key_earlier">Move %1$s earlier</string>
+    <string name="move_key_later">Move %1$s later</string>
+    <string name="dismiss_notification">Dismiss message</string>
 </resources>

@@ -108,6 +108,7 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
     val progress = remember { mutableStateMapOf<String, Float>() }
     var licenses by remember { mutableStateOf(false) }
     var changelog by remember { mutableStateOf(false) }
+    var extraKeys by remember { mutableStateOf(false) }
     val update by app.updates.state.collectAsState()
     val download = rememberOpenDownload()
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -217,6 +218,15 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
 
             item { SectionHeader(stringResource(R.string.section_terminal)) }
             item {
+                Group(Modifier.padding(bottom = 12.dp)) {
+                    ItemRow(
+                        title = stringResource(R.string.extra_key_order),
+                        detail = stringResource(R.string.extra_key_order_summary),
+                        onClick = { extraKeys = true },
+                    )
+                }
+            }
+            item {
                 Group {
                     ItemRow(
                         title = stringResource(R.string.vibrate_on_bell),
@@ -322,6 +332,13 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
         )
     }
 
+    if (extraKeys) {
+        ExtraKeysDialog(
+            initial = settings.extraKeyOrder,
+            onSave = { order -> app.settings.update { it.copy(extraKeyOrder = order) } },
+            onDismiss = { extraKeys = false },
+        )
+    }
     if (licenses) {
         val text = remember {
             listOf(

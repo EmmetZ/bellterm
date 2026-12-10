@@ -7,8 +7,9 @@ import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,9 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -63,13 +62,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.motionEventSpy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -97,10 +101,10 @@ import app.bellterm.ui.glass.LocalGlassBackdrop
 import app.bellterm.ui.glass.LocalGlassStyle
 import app.bellterm.ui.glass.captureBackdrop
 import app.bellterm.ui.glass.glass
-import app.bellterm.ui.terminal.DefaultExtraKeys
 import app.bellterm.ui.terminal.ExtraKeysRow
 import app.bellterm.ui.terminal.TerminalTypefaces
 import app.bellterm.ui.terminal.TerminalView
+import app.bellterm.ui.terminal.extraKey
 import app.bellterm.ui.theme.NodeColors
 import app.bellterm.ui.theme.TerminalSchemes
 import app.bellterm.ui.theme.TerminalSessionTheme
@@ -125,7 +129,7 @@ internal sealed interface Prompt {
  * row holds the focused workspace's tabs, and the terminal shows the focused
  * tab's panes as the daemon lays them out.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun SessionScreen(
     app: BelltermApp,
@@ -143,8 +147,12 @@ fun SessionScreen(
     val frame by connection.frame.collectAsState()
     val authPrompt by connection.authPrompt.collectAsState()
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    var drawerWidth by remember { mutableIntStateOf(0) }
+    val drawerVisible = drawer.isOpen || (drawerWidth > 0 && drawer.currentOffset > -drawerWidth + 0.5f)
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = remember(connection) { SnackbarHostState() }
+    val notifications = remember(connection, snackbar) { SessionNotifications(snackbar) }
+    val vibrateOnBell by rememberUpdatedState(settings.vibrateOnBell)
     var latched by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf<Prompt?>(null) }
@@ -223,23 +231,18 @@ fun SessionScreen(
             when (event) {
                 is Connection.Event.Clipboard -> context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Bellterm", event.text))
-                is Connection.Event.Bell -> if (settings.vibrateOnBell) terminal?.performHapticFeedback(BellHaptic)
-                is Connection.Event.Problem -> snackbar.showSnackbar(event.message)
-                is Connection.Event.Notification -> launch {
-                    val action = event.pane?.let { context.getString(R.string.show) }
-                    val result = snackbar.showSnackbar(
-                        listOfNotNull(event.title, event.body).joinToString(" — "),
-                        actionLabel = action,
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) event.pane?.let(connection::focusPane)
+                is Connection.Event.Bell -> if (vibrateOnBell) terminal?.performHapticFeedback(BellHaptic)
+                is Connection.Event.Problem -> launch { snackbar.showSnackbar(event.message) }
+                is Connection.Event.Notification -> notifications.enqueue(event, this, context.getString(R.string.show)) {
+                    event.pane?.let(connection::focusPane)
                 }
             }
         }
     }
 
-    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(enabled = !drawer.isOpen) { onLeave() }
+    LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) terminal?.hideKeyboard() }
+    BackHandler(enabled = !drawerVisible) { onLeave() }
+    BackHandler(enabled = drawerVisible) { scope.launch { drawer.close() } }
 
     val workspace = view?.workspace
     val tabs = workspace?.let { view?.tabsOf(it.id) }.orEmpty()
@@ -252,10 +255,11 @@ fun SessionScreen(
     TerminalSessionTheme(scheme) {
         ModalNavigationDrawer(
             drawerState = drawer,
-            gesturesEnabled = drawer.isOpen,
+            gesturesEnabled = true,
             scrimColor = Color.Black.copy(alpha = 0.4f),
             drawerContent = {
                 SessionDrawer(
+                    modifier = Modifier.onSizeChanged { drawerWidth = it.width },
                     node = node,
                     view = view,
                     state = state,
@@ -277,7 +281,7 @@ fun SessionScreen(
             },
         ) {
             Column(Modifier.fillMaxSize().background(chromeColor).imePadding()) {
-                Box {
+                Box(Modifier.keepHorizontalGestures()) {
                     Box(
                         Modifier
                             .matchParentSize()
@@ -338,7 +342,9 @@ fun SessionScreen(
                     key(connection) {
                         AndroidView(
                             // TerminalView fills its canvas with drawColor; unclipped it would paint over the header.
-                            modifier = Modifier.fillMaxSize().clipToBounds().testTag("terminal"),
+                            modifier = Modifier.fillMaxSize().clipToBounds()
+                                .motionEventSpy { terminal?.prepareTouch(it) }
+                                .testTag("terminal"),
                             factory = { ctx ->
                                 TerminalView(ctx).also { view ->
                                     view.emptyBackground = (0xff000000 or scheme.background).toInt()
@@ -379,18 +385,20 @@ fun SessionScreen(
                         onSetup = ::setupHerdr,
                         onLeave = { app.disconnect(node.id); onLeave() },
                     )
-                    GlassSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                    GlassSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter), onUserDismiss = notifications::onUserDismiss)
                 }
-                ExtraKeysRow(
-                    keys = DefaultExtraKeys,
-                    latched = latched,
-                    accent = accent,
-                    background = chromeColor,
-                    onLatch = { latched = it; terminal?.latchedMeta = it },
-                    onKey = { code, repeat -> terminal?.sendKey(code, 0, 0, repeat) },
-                    onText = { connection.text(focusedPane, it) },
-                    modifier = Modifier.navigationBarsPadding(),
-                )
+                key(connection) {
+                    ExtraKeysRow(
+                        keys = settings.extraKeyOrder.map(::extraKey),
+                        latched = latched,
+                        accent = accent,
+                        background = chromeColor,
+                        onLatch = { latched = it; terminal?.latchedMeta = it },
+                        onKey = { code, meta, repeat -> terminal?.sendKey(code, meta, 0, repeat) },
+                        onText = { terminal?.sendExtraText(it) },
+                        modifier = Modifier.navigationBarsPadding().keepHorizontalGestures(),
+                    )
+                }
             }
         }
 
@@ -415,6 +423,11 @@ fun SessionScreen(
             )
         }
     }
+}
+
+/** Children scroll first; consume any leftover horizontal drag before it reaches the drawer. */
+private fun Modifier.keepHorizontalGestures(): Modifier = pointerInput(Unit) {
+    detectHorizontalDragGestures { change, _ -> change.consume() }
 }
 
 /** How much of a failed install or update the state card shows. */

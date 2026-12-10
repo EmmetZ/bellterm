@@ -14,6 +14,7 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -114,6 +115,12 @@ class TerminalView(context: Context) : View(context) {
     private var scrollRemainder = 0f
     private var flingLast = 0
     private var flingAnchor: Pair<Float, Float>? = null
+    private enum class TouchAxis { Undecided, Vertical, Horizontal }
+    private var touchAxis = TouchAxis.Undecided
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+    private var ownsTouch = false
 
     init {
         isFocusable = true
@@ -328,12 +335,18 @@ class TerminalView(context: Context) : View(context) {
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
             if (selection != null || e2.pointerCount > 1) return false
+            if (touchAxis == TouchAxis.Undecided && e1 != null) {
+                touchAxis = if (abs(e2.y - e1.y) >= abs(e2.x - e1.x)) TouchAxis.Vertical else TouchAxis.Horizontal
+            }
+            // Leave horizontal movement to Compose's continuously draggable drawer.
+            if (touchAxis != TouchAxis.Vertical) return false
+            parent?.requestDisallowInterceptTouchEvent(true)
             scrollBy(e2.x, e2.y, distanceY)
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (selection != null || abs(velocityY) < abs(velocityX)) return false
+            if (selection != null || touchAxis != TouchAxis.Vertical || abs(velocityY) < abs(velocityX)) return false
             flingAnchor = e2.x to e2.y
             flingLast = 0
             scroller.fling(0, 0, 0, -velocityY.toInt(), 0, 0, Int.MIN_VALUE, Int.MAX_VALUE)
@@ -346,6 +359,8 @@ class TerminalView(context: Context) : View(context) {
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             selection = wordAt(cell) ?: (cell to cell.copyOf())
             selecting = true
+            ownsTouch = true
+            parent?.requestDisallowInterceptTouchEvent(true)
             invalidate()
         }
     })
@@ -380,7 +395,35 @@ class TerminalView(context: Context) : View(context) {
         postOnAnimation(::stepFling)
     }
 
+    /**
+     * Observed in Compose's Initial pass, before its horizontal drawer can claim a diagonal
+     * scroll. This also runs in onTouchEvent for standalone View users. Raw coordinates work
+     * whether Compose has already transformed the MotionEvent into local coordinates or not.
+     */
+    fun prepareTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchStartX = event.rawX
+                touchStartY = event.rawY
+                touchAxis = TouchAxis.Undecided
+                ownsTouch = selection != null
+                parent?.requestDisallowInterceptTouchEvent(ownsTouch)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> ownsTouch = true
+            MotionEvent.ACTION_MOVE -> if (touchAxis == TouchAxis.Undecided && !ownsTouch) {
+                val dx = abs(event.rawX - touchStartX)
+                val dy = abs(event.rawY - touchStartY)
+                if (max(dx, dy) > touchSlop) {
+                    touchAxis = if (dy >= dx) TouchAxis.Vertical else TouchAxis.Horizontal
+                    ownsTouch = touchAxis == TouchAxis.Vertical
+                }
+            }
+        }
+        if (ownsTouch) parent?.requestDisallowInterceptTouchEvent(true)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        prepareTouch(event)
         scaler.onTouchEvent(event)
         if (selecting) {
             when (event.actionMasked) {
@@ -388,9 +431,13 @@ class TerminalView(context: Context) : View(context) {
                     selection = selection?.first?.let { it to cell }
                     invalidate()
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
                     selecting = false
                     startSelectionMode()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    selecting = false
+                    clearSelection()
                 }
             }
             return true
@@ -546,6 +593,12 @@ class TerminalView(context: Context) : View(context) {
     fun sendKey(keyCode: Int, metaState: Int, unicode: Int, repeat: Boolean) {
         commitComposing()
         sendKeyNow(keyCode, metaState, unicode, repeat)
+    }
+
+    /** Symbols from the extra row use the same composition and latch path as the IME. */
+    fun sendExtraText(text: String) {
+        commitComposing()
+        sendText(text)
     }
 
     private fun sendKeyNow(keyCode: Int, metaState: Int, unicode: Int, repeat: Boolean) {

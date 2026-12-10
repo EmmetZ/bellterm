@@ -24,6 +24,7 @@ data class Settings(
     val fontSize: Float = 13f,
     val vibrateOnBell: Boolean = true,
     val keepScreenOn: Boolean = false,
+    val extraKeyOrder: List<ExtraKeyId> = ExtraKeyId.defaults,
 )
 
 class SettingsStore(context: Context) {
@@ -42,11 +43,13 @@ class SettingsStore(context: Context) {
             fontSize = prefs.getFloat("font_size", d.fontSize),
             vibrateOnBell = prefs.getBoolean("vibrate_on_bell", d.vibrateOnBell),
             keepScreenOn = prefs.getBoolean("keep_screen_on", d.keepScreenOn),
+            extraKeyOrder = ExtraKeyId.fromPreference(runCatching { prefs.getString("extra_key_order_v1", null) }.getOrNull()),
         )
     }
 
     fun update(change: (Settings) -> Settings) {
-        val next = change(_settings.value)
+        val changed = change(_settings.value)
+        val next = changed.copy(extraKeyOrder = ExtraKeyId.fromPreference(changed.extraKeyOrder.joinToString(",") { it.preferenceId }))
         prefs.edit()
             .putString("theme_mode", next.themeMode.name)
             .putString("terminal_theme_mode", next.terminalThemeMode.name)
@@ -56,6 +59,7 @@ class SettingsStore(context: Context) {
             .putFloat("font_size", next.fontSize)
             .putBoolean("vibrate_on_bell", next.vibrateOnBell)
             .putBoolean("keep_screen_on", next.keepScreenOn)
+            .putString("extra_key_order_v1", next.extraKeyOrder.joinToString(",") { it.preferenceId })
             .apply()
         _settings.value = next
     }

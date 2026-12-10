@@ -101,6 +101,8 @@ loader only supports from Android 10.
 Android conventions it follows:
 
 - **Back** closes the drawer, then returns to the node list without detaching.
+  Open the same drawer with the top-left button or a rightward drag across the
+  terminal (leftward in RTL layouts); it follows the finger in both directions.
   A foreground-service notification shows the attachment, with **Disconnect**.
 - The soft keyboard types straight into the focused pane: no suggestions or
   autocorrect, and CJK input methods compose in place at the cursor.
@@ -113,7 +115,13 @@ Android conventions it follows:
 - An extra-keys row sits above the keyboard: Esc, Tab, latching **Shift**,
   **Ctrl** and **Alt** for the next key (they combine, e.g. Shift+← or
   Ctrl+Shift+→), arrows and paging keys that repeat while held, and symbols
-  phone keyboards hide.
+  phone keyboards hide. **Settings > Extra-key order** reorders the row and
+  restores its defaults; all keys remain available by scrolling horizontally.
+- In-app messages have a close button and can be dragged down to dismiss;
+  short or cancelled drags spring back. Agent messages retain **Show** to jump
+  to their pane. Repeated events are coalesced, and manually dismissed events
+  stay quiet until 30 seconds have passed without the same event. A burst keeps
+  at most eight notifications, replacing older waiting items with newer ones.
 - Drag or fling to scroll a pane, pinch to change the font size, long-press to
   select text with the system **Copy / Paste** toolbar. The bell can vibrate,
   and the screen can stay on during a session.
