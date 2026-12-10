@@ -40,7 +40,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,7 +88,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.bellterm.R
 import io.github.suqi8.coui.kmp.blur.BlendColorEntry
@@ -563,30 +561,6 @@ val MenuShape = RoundedCornerShape(22.dp)
 /** Popups, drawers and dialogs live in their own windows with nothing to blur, so they stay opaque for legibility. */
 @Composable
 fun menuColor(): Color = if (LocalGlassStyle.current.dark) Color(0xFF222833) else Color(0xFFFFFFFF)
-
-/** A dropdown menu in the glass style: a large radius and a dense frosted fill. */
-@Composable
-fun GlassMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    offset: DpOffset = DpOffset(0.dp, 4.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier.padding(horizontal = 6.dp),
-        offset = offset,
-        shape = MenuShape,
-        containerColor = menuColor(),
-        tonalElevation = 0.dp,
-        // Compose Popup reserves shadow space for at most 8.dp of elevation.
-        // Larger shadows can be cut off at the rectangular window bounds.
-        shadowElevation = 8.dp,
-        content = content,
-    )
-}
 
 /** One action in a [GlassMenu]; [destructive] ones are drawn in the error colour. */
 @Composable

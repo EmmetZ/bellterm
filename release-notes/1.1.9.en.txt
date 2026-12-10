@@ -1,0 +1,2 @@
+Fixed rectangular clipping around menu shadows.
+Menu shadows now fade and scale together with the menu when opening and closing.
