@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
@@ -91,16 +92,29 @@ class Keychain(context: Context) {
         return List(array.length()) { Identity.fromJson(array.getJSONObject(it)) }
     }
 
-    private fun save(identities: List<Identity>) {
+    private fun save(identities: List<Identity>, deviceDeleted: Boolean? = null) {
         val array = JSONArray()
         identities.forEach { array.put(it.toJson()) }
-        prefs.edit().putString("identities", array.toString()).apply()
+        val editor = prefs.edit().putString("identities", array.toString())
+        deviceDeleted?.let { editor.putBoolean("device_deleted", it) }
+        if (deviceDeleted != null) {
+            // Device creation/deletion runs on IO threads. Persist the deletion
+            // decision before publishing the updated list to the UI.
+            if (!editor.commit()) throw IOException("Could not save device key state")
+        } else {
+            editor.apply()
+        }
         _identities.value = identities
     }
 
     fun get(id: String?): Identity? = _identities.value.firstOrNull { it.id == (id ?: DEVICE) }
 
-    /** The device key, generated on first use. */
+    /** First-run setup respects the user's decision to delete the device key. */
+    fun ensureDevice(deviceName: String): Identity? = synchronized(this) {
+        if (prefs.getBoolean("device_deleted", false)) get(DEVICE) else device(deviceName)
+    }
+
+    /** Creates the device key only when first initialized or explicitly requested. */
     fun device(deviceName: String): Identity = synchronized(this) {
         get(DEVICE) ?: store(DEVICE, deviceName, Native.generateKey("bellterm@${modelName()}"), null)
     }
@@ -128,7 +142,7 @@ class Keychain(context: Context) {
             fingerprint = details.getString("fingerprint"),
             publicKey = details.getString("public"),
         )
-        save(_identities.value.filterNot { it.id == id } + identity)
+        save(_identities.value.filterNot { it.id == id } + identity, deviceDeleted = if (id == DEVICE) false else null)
         return identity
     }
 
@@ -147,8 +161,9 @@ class Keychain(context: Context) {
     }
 
     fun delete(id: String) = synchronized(this) {
-        File(dir, id).delete()
-        save(_identities.value.filterNot { it.id == id })
+        val file = File(dir, id)
+        if (file.exists() && !file.delete()) throw IOException("Could not delete the key file")
+        save(_identities.value.filterNot { it.id == id }, deviceDeleted = if (id == DEVICE) true else null)
     }
 
     // Passwords, one file per node ID, sealed like private keys.

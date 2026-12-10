@@ -122,6 +122,20 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
                     modifier = Modifier.testTag("add_key"),
                 )
                 GlassMenu(expanded = add, onDismissRequest = { add = false }) {
+                    if (identities.none { it.isDevice }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.generate_device_key)) },
+                            onClick = {
+                                add = false
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { app.keychain.device(context.getString(R.string.device_key_name)) }
+                                    }
+                                    result.onFailure { snackbar.showSnackbar(context.getString(R.string.key_generate_failed, it.message.orEmpty())) }
+                                }
+                            },
+                        )
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.generate_key)) }, onClick = { add = false; dialog = KeyDialog.Generate })
                     DropdownMenuItem(text = { Text(stringResource(R.string.paste_key)) }, onClick = { add = false; dialog = KeyDialog.Import() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.key_from_file)) }, onClick = { add = false; picker.launch(arrayOf("*/*")) })
@@ -143,7 +157,7 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
                 KeyCard(
                     app = app,
                     identity = identity,
-                    users = nodes.count { (it.identityId ?: Keychain.DEVICE) == identity.id && it.auth == AuthMethod.Key },
+                    users = nodes.count { it.machine == null && (it.identityId ?: Keychain.DEVICE) == identity.id && it.auth == AuthMethod.Key },
                     onCopy = {
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ssh public key", identity.publicKey))
                         // Android 13 and later confirm copies themselves; a second notice would cover theirs.
@@ -155,6 +169,9 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, identity.publicKey), null))
                     },
                     onCertificate = { dialog = KeyDialog.Certificate(identity) },
+                    onRemoveCertificate = {
+                        scope.launch(Dispatchers.IO) { app.keychain.setCertificate(identity.id, null) }
+                    },
                     onRename = { dialog = KeyDialog.Rename(identity) },
                     onDelete = { dialog = KeyDialog.Delete(identity) },
                 )
@@ -190,9 +207,11 @@ fun KeysScreen(app: BelltermApp, onBack: () -> Unit) {
             text = stringResource(R.string.delete_key_text),
             confirm = stringResource(R.string.delete),
             onConfirm = {
-                app.keychain.delete(current.identity.id)
-                if (current.identity.isDevice) scope.launch(Dispatchers.IO) { app.keychain.device(context.getString(R.string.device_key_name)) }
                 dialog = null
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { runCatching { app.keychain.delete(current.identity.id) } }
+                    result.onFailure { snackbar.showSnackbar(context.getString(R.string.key_delete_failed, it.message.orEmpty())) }
+                }
             },
             onDismiss = { dialog = null },
         )
@@ -209,6 +228,7 @@ private fun KeyCard(
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onCertificate: () -> Unit,
+    onRemoveCertificate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -236,10 +256,16 @@ private fun KeyCard(
                             text = { Text(stringResource(if (identity.certificate == null) R.string.attach_certificate else R.string.manage_certificate)) },
                             onClick = { menu = false; onCertificate() },
                         )
+                        if (identity.certificate != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.remove_certificate), color = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; onRemoveCertificate() },
+                            )
+                        }
                         DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; onRename() })
                         HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text(stringResource(if (identity.isDevice) R.string.regenerate_key else R.string.delete), color = MaterialTheme.colorScheme.error) },
+                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                             onClick = { menu = false; onDelete() },
                         )
                     }

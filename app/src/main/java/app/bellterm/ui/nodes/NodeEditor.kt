@@ -76,8 +76,11 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
     val portValue = port.toIntOrNull()?.takeIf { it in 1..65535 }
     val keepAliveValue = keepAlive.toIntOrNull()?.takeIf { it in 0..3600 }
+    val selectedIdentity = identities.firstOrNull { it.id == (identityId ?: Keychain.DEVICE) }
+    // A saved machine authenticates through its host's SSH, not this node's key.
+    val validIdentity = initial?.machine != null || auth != AuthMethod.Key || selectedIdentity != null
     val valid = Node.validAddress(address) && Node.validUser(user) && portValue != null &&
-        Node.validSession(session) && keepAliveValue != null
+        Node.validSession(session) && keepAliveValue != null && validIdentity
     val candidates = app.nodes.jumpCandidates(initial)
 
     fun save() {
@@ -190,16 +193,16 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                 if (auth == AuthMethod.Key) {
                     Picker(
                         label = stringResource(R.string.identity),
-                        selected = identities.firstOrNull { it.id == (identityId ?: Keychain.DEVICE) }?.let { identity ->
+                        selected = selectedIdentity?.let { identity ->
                             identity.name + if (identity.certificate != null) " · " + stringResource(R.string.certificate) else ""
-                        } ?: stringResource(R.string.device_key_name),
+                        } ?: stringResource(R.string.select_key),
                         options = identities.map { identity ->
                             identity.id to identity.name + "  " + identity.algorithm.removePrefix("ssh-") +
                                 if (identity.certificate != null) " · " + stringResource(R.string.certificate) else ""
                         },
                         onSelect = { identityId = it.takeUnless { id -> id == Keychain.DEVICE } },
                     )
-                    Hint(stringResource(R.string.auth_key_help))
+                    Hint(stringResource(if (selectedIdentity == null) R.string.select_key_help else R.string.auth_key_help))
                 } else {
                     GlassField(
                         password, { password = it },

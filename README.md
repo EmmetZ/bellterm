@@ -44,6 +44,11 @@ loader only supports from Android 10.
   Keystore. Attach an OpenSSH user certificate (`*-cert.pub`) to a key for
   hosts that trust a CA (`TrustedUserCAKeys`); Bellterm checks that it
   certifies the key and shows its principals and validity.
+  The device key can be deleted and stays deleted across restarts. Create a
+  replacement explicitly from **Add key > Generate device key**. Nodes whose
+  SSH route used a deleted key need another key or password on reconnect;
+  existing sessions and other credentials are kept. An attached certificate
+  can also be removed separately, keeping its private key.
 - **Passwords** can be saved per node, in the node editor or with **Remember
   password** when asked, encrypted like private keys with the Android
   Keystore's AES-GCM key; a hop without a saved password is asked for one on

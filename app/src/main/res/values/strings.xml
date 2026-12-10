@@ -79,6 +79,8 @@
     <string name="auth_password">Password</string>
     <string name="auth_key_help">The host must trust this key: add its public key to ~/.ssh/authorized_keys, or attach a certificate signed by a CA the host trusts.</string>
     <string name="identity">Key</string>
+    <string name="select_key">Choose a key</string>
+    <string name="select_key_help">Choose an available key, or add one in Keys &amp; certificates. You can also switch to password authentication.</string>
     <string name="jump_host">Jump host</string>
     <string name="jump_none">None (connect directly)</string>
     <string name="jump_help">Bellterm connects to the jump host first and reaches this node through it, as ssh -J does. Jump hosts can have jump hosts of their own.</string>
@@ -101,6 +103,7 @@
     <string name="route_loop">The jump hosts of %1$s form a loop.</string>
     <string name="route_too_long">A route may have at most %1$d hops.</string>
     <string name="key_unreadable">A key on this route could not be read. Check Keys &amp; certificates.</string>
+    <string name="route_key_missing">The key selected for %1$s is missing or deleted. Edit that node to select another key or use a password.</string>
     <string name="host_on_hop">%1$s (hop %2$d)</string>
     <string name="host_key_unknown">Trust this host?</string>
     <string name="host_key_unknown_text">First connection to %1$s. Check that its key fingerprint matches before trusting it:\n\n%2$s\n\nOn the host: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</string>
@@ -160,6 +163,9 @@
     <string name="identities">Keys</string>
     <string name="add_key">Add key</string>
     <string name="generate_key">Generate a new key</string>
+    <string name="generate_device_key">Generate device key</string>
+    <string name="key_generate_failed">Could not generate key: %1$s</string>
+    <string name="key_delete_failed">Could not delete key: %1$s</string>
     <string name="paste_key">Paste a private key</string>
     <string name="key_from_file">Import from file</string>
     <string name="new_key_name">Ed25519 key</string>
@@ -168,10 +174,10 @@
     <string name="copy_public_key">Copy public key</string>
     <string name="key_import_failed">Could not import: %1$s</string>
     <string name="delete_key_title">Delete %1$s?</string>
-    <string name="delete_key_text">Hosts that trust this key will stop accepting it from this device. The device key is replaced by a new one.</string>
-    <string name="regenerate_key">Replace the device key</string>
+    <string name="delete_key_text">Delete this key and its attached certificate from this device? Nodes that use it, including jump hosts, will need another key or password for future connections. Existing sessions stay connected. No replacement key will be generated automatically.</string>
     <string name="attach_certificate">Attach certificate</string>
     <string name="manage_certificate">Certificate</string>
+    <string name="remove_certificate">Remove certificate</string>
     <plurals name="used_by_nodes">
         <item quantity="one">Used by %1$d node</item>
         <item quantity="other">Used by %1$d nodes</item>

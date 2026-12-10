@@ -1,0 +1,5 @@
+Fix light flashes during navigation in dark mode and configure application and terminal themes independently.
+Match session toolbars to the terminal palette and compact buttons, tabs and extra keys.
+Allow permanent device-key deletion without automatically recreating it on restart or reconnect; add an explicit generation action.
+Remove attached OpenSSH certificates separately while keeping their keys.
+Identify missing keys on connection routes and require selecting an available key or password.

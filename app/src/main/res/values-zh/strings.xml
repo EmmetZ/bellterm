@@ -78,6 +78,8 @@
     <string name="auth_password">密码</string>
     <string name="auth_key_help">主机需要信任这把密钥：把公钥加入 ~/.ssh/authorized_keys，或附加一张由主机信任的 CA 签发的证书。</string>
     <string name="identity">密钥</string>
+    <string name="select_key">请选择密钥</string>
+    <string name="select_key_help">请选择可用的密钥，或到“密钥与证书”中生成、导入密钥。也可以切换为密码登录。</string>
     <string name="jump_host">跳板机</string>
     <string name="jump_none">无（直接连接）</string>
     <string name="jump_help">Bellterm 先连接跳板机，再经由它到达本节点，与 ssh -J 相同。跳板机本身也可以再经过跳板机。</string>
@@ -100,6 +102,7 @@
     <string name="route_loop">%1$s 的跳板机形成了循环。</string>
     <string name="route_too_long">路由最多 %1$d 跳。</string>
     <string name="key_unreadable">路由上的某把密钥无法读取，请检查“密钥与证书”。</string>
+    <string name="route_key_missing">%1$s 使用的密钥已丢失或删除，请编辑该节点，选择其他密钥或改用密码。</string>
     <string name="host_on_hop">%1$s（第 %2$d 跳）</string>
     <string name="host_key_unknown">信任此主机？</string>
     <string name="host_key_unknown_text">首次连接 %1$s。信任前请核对密钥指纹：\n\n%2$s\n\n在主机上运行：ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</string>
@@ -157,6 +160,9 @@
     <string name="identities">密钥</string>
     <string name="add_key">添加密钥</string>
     <string name="generate_key">生成新密钥</string>
+    <string name="generate_device_key">生成本机密钥</string>
+    <string name="key_generate_failed">无法生成密钥：%1$s</string>
+    <string name="key_delete_failed">无法删除密钥：%1$s</string>
     <string name="paste_key">粘贴私钥</string>
     <string name="key_from_file">从文件导入</string>
     <string name="new_key_name">Ed25519 密钥</string>
@@ -165,10 +171,10 @@
     <string name="copy_public_key">复制公钥</string>
     <string name="key_import_failed">无法导入：%1$s</string>
     <string name="delete_key_title">删除 %1$s？</string>
-    <string name="delete_key_text">信任此密钥的主机将不再接受来自本机的登录。若删除的是本机密钥，会生成一把新的。</string>
-    <string name="regenerate_key">更换本机密钥</string>
+    <string name="delete_key_text">删除本机保存的这把密钥及其附加证书？使用它的节点（包括跳板机）后续连接时，需要选择其他密钥或改用密码。已有会话保持连接，删除后不会自动生成替代密钥。</string>
     <string name="attach_certificate">附加证书</string>
     <string name="manage_certificate">证书</string>
+    <string name="remove_certificate">移除证书</string>
     <plurals name="used_by_nodes">
         <item quantity="other">%1$d 个节点在用</item>
     </plurals>

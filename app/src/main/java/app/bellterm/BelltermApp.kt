@@ -12,6 +12,7 @@ import app.bellterm.core.Machines
 import app.bellterm.core.Native
 import app.bellterm.core.Routes
 import app.bellterm.data.AppLanguages
+import app.bellterm.data.AuthMethod
 import app.bellterm.data.Keychain
 import app.bellterm.data.Node
 import app.bellterm.data.NodeStore
@@ -82,7 +83,7 @@ class BelltermApp : Application() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_AGENTS, getString(R.string.channel_agents), NotificationManager.IMPORTANCE_HIGH),
         )
-        scope.launch(Dispatchers.IO) { keychain.device(getString(R.string.device_key_name)) }
+        scope.launch(Dispatchers.IO) { keychain.ensureDevice(getString(R.string.device_key_name)) }
     }
 
     private fun terminalScheme(node: Node, preferences: Settings = settings.settings.value) =
@@ -129,7 +130,14 @@ class BelltermApp : Application() {
         val route = nodes.route(node).getOrElse {
             return Result.failure(IllegalStateException(routeMessage((it as? RouteException)?.problem)))
         }
-        keychain.device(getString(R.string.device_key_name))
+        val hops = Routes.sshHops(route)
+        if (hops.any { it.auth == AuthMethod.Key && (it.identityId ?: Keychain.DEVICE) == Keychain.DEVICE }) {
+            keychain.ensureDevice(getString(R.string.device_key_name))
+        }
+        val missingKey = hops.firstOrNull { it.auth == AuthMethod.Key && keychain.get(it.identityId) == null }
+        if (missingKey != null) {
+            return Result.failure(IllegalStateException(getString(R.string.route_key_missing, missingKey.title)))
+        }
         // A password typed but not remembered also clears any saved one,
         // which is how a rejected saved password is replaced or dropped.
         if (remember) passwords.forEach(keychain::savePassword) else passwords.keys.forEach(keychain::forgetPassword)
