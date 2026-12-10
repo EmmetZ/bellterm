@@ -104,7 +104,7 @@ interface NodesNavigation {
     fun settings()
 }
 
-/** Saved nodes, grouped, most recently used first. Tapping one attaches to its Herdr session. */
+/** Saved nodes, grouped and ordered by name. Tapping one attaches to its Herdr session. */
 @Composable
 fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
     val nodes by app.nodes.nodes.collectAsState()
@@ -120,8 +120,10 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
         .filter { node ->
             query.isBlank() || listOf(node.title, node.address, node.user, node.group).any { it.contains(query.trim(), ignoreCase = true) }
         }
-        .sortedWith(compareByDescending<Node> { connections[it.id]?.isOpen == true }.thenByDescending { it.lastUsed }.thenBy { it.title.lowercase() })
-    val groups = shown.groupBy { it.group.trim() }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() })
+        // Connection activity must not move a host away from its familiar position.
+        .sortedWith(compareBy<Node> { it.title.lowercase() }.thenBy { it.title }.thenBy { it.id })
+    val groups = shown.groupBy { it.group.trim() }
+        .toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() }.thenBy { it })
     val attached = connections.values.count { it.isOpen }
 
     GlassScreen(
