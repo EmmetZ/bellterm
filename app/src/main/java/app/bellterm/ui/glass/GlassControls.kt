@@ -581,7 +581,9 @@ fun GlassMenu(
         shape = MenuShape,
         containerColor = menuColor(),
         tonalElevation = 0.dp,
-        shadowElevation = 18.dp,
+        // Compose Popup reserves shadow space for at most 8.dp of elevation.
+        // Larger shadows can be cut off at the rectangular window bounds.
+        shadowElevation = 8.dp,
         content = content,
     )
 }
