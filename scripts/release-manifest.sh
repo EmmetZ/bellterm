@@ -30,8 +30,15 @@ fi
 
 # Every update must carry the release key: Android refuses to install one
 # signed differently over the existing app, so never publish a debug build.
-if "$tools/apksigner" verify --print-certs "$apk" | grep -q 'CN=Android Debug'; then
+verification=$("$tools/apksigner" verify --print-certs "$apk")
+if grep -q 'CN=Android Debug' <<<"$verification"; then
     echo "$apk is signed with the debug key; set BELLTERM_KEYSTORE and rebuild" >&2
+    exit 1
+fi
+pinned=$(tr -d '[:space:]' < "$(dirname "$0")/../app/signing-certificate.sha256")
+actual=$(sed -nE 's/^Signer .* certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' <<<"$verification" | tr 'A-F' 'a-f' | sort -u)
+if [[ ! $pinned =~ ^[0-9a-f]{64}$ || $actual != "$pinned" ]]; then
+    echo "$apk does not match app/signing-certificate.sha256; refusing to publish it" >&2
     exit 1
 fi
 

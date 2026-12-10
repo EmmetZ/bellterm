@@ -68,13 +68,10 @@ jobs:
           keytool -exportcert -keystore "$keystore" -alias "$BELLTERM_KEY_ALIAS" \
             -storepass:env BELLTERM_KEYSTORE_PASSWORD -file "$signing_dir/certificate.der"
           fingerprint=$(sha256sum "$signing_dir/certificate.der" | cut -d' ' -f1)
-          # The first signed build establishes the public pin; later builds must match it.
-          if [[ -f app/signing-certificate.sha256 ]]; then
-            pinned=$(tr -d '[:space:]' < app/signing-certificate.sha256)
-            if [[ $fingerprint != "$pinned" ]]; then
-              echo "::error::Signing certificate differs from app/signing-certificate.sha256"
-              exit 1
-            fi
+          pinned=$(tr -d '[:space:]' < app/signing-certificate.sha256)
+          if [[ ! $pinned =~ ^[0-9a-f]{64}$ || $fingerprint != "$pinned" ]]; then
+            echo "::error::Signing certificate differs from app/signing-certificate.sha256"
+            exit 1
           fi
           printf '%s\n' "$fingerprint" > "$signing_dir/certificate.sha256"
           printf 'sha256=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
@@ -166,9 +163,11 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           report="$RUNNER_TEMP/bellterm-signing/verification.txt"
           "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > "$report"
-          mapfile -t digests < <(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$report")
+          # v3.1 can group the same certificate by SDK range instead of numbering it.
+          mapfile -t digests < <(sed -nE 's/^Signer .* certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' "$report" | tr 'A-F' 'a-f' | sort -u)
           if [[ ${#digests[@]} != 1 ]]; then
             echo "::error::Expected exactly one APK signing certificate"
+            grep 'certificate SHA-256 digest:' "$report" || true
             exit 1
           fi
           if [[ ${digests[0]} != "$EXPECTED_SIGNING_SHA256" ]]; then

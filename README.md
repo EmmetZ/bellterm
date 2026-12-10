@@ -286,9 +286,9 @@ and `BELLTERM_KEY_PASSWORD`. Generate and back up the keystore once, then keep
 using it for every version. CI restores it only in the runner's temporary
 directory, checks the APK's signature against its certificate, and removes the
 temporary files. The `bellterm-signing-certificate` artifact contains only the
-public certificate and its SHA-256 fingerprint. Once recorded in
-`app/signing-certificate.sha256`, that fingerprint also prevents a different
-keystore from silently changing the identity of future builds.
+public certificate and its SHA-256 fingerprint. CI and the release-manifest
+script also require the fingerprint in `app/signing-certificate.sha256`, so a
+different keystore cannot silently change the identity of future builds.
 
 Earlier CI artifacts used temporary debug keys and cannot be updated by this
 release key. Preserving an existing installation requires its original signing
