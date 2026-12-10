@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -114,11 +115,15 @@ class MenuUiTest {
         compose.runOnIdle { assertEquals(39, selected) }
         compose.onNodeWithTag("scrolling-menu").assertDoesNotExist()
         compose.onNodeWithTag("open-menu").performClick()
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        compose.onNodeWithTag("scrolling-menu").assertIsDisplayed()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.waitForIdle()
+        device.pressBack()
         compose.waitForIdle()
         compose.onNodeWithTag("scrolling-menu").assertDoesNotExist()
         compose.onNodeWithTag("open-menu").performClick()
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        compose.onNodeWithTag("scrolling-menu").assertIsDisplayed()
+        device.waitForIdle()
         device.click(4, device.displayHeight / 2)
         compose.waitForIdle()
         compose.onNodeWithTag("scrolling-menu").assertDoesNotExist()
