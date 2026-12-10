@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.bellterm.ui.glass.GlassGroup
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.glass.GlassPill
 import app.bellterm.ui.glass.GlassSectionHeader
 import app.bellterm.ui.theme.NodeColors
@@ -75,9 +75,9 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, dot: Boolean
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) = GlassSectionHeader(text, modifier)
 
-/** A rounded glass group of rows, the container every settings-like list uses. */
+/** Rounded group of related application rows. */
 @Composable
-fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = GlassGroup(modifier, content)
+fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = AppGroup(modifier, content)
 
 /** One row of a [Group]: title, optional detail, optional leading and trailing content. */
 @Composable

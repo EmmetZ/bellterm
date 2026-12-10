@@ -42,6 +42,7 @@ import io.github.suqi8.coui.kmp.blur.layerBackdrop
 @Immutable
 data class GlassStyle(
     val dark: Boolean,
+    val terminal: Boolean,
     val base: Color,
     val tint: Color,
     val strongTint: Color,
@@ -58,11 +59,12 @@ val LocalGlassStyle = staticCompositionLocalOf<GlassStyle> { error("GlassTheme i
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 @Composable
-fun GlassTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun GlassTheme(dark: Boolean, terminal: Boolean = false, content: @Composable () -> Unit) {
     val base = MaterialTheme.colorScheme.background
-    val style = remember(dark, base) {
+    val style = remember(dark, terminal, base) {
         GlassStyle(
             dark = dark,
+            terminal = terminal,
             base = base,
             tint = if (dark) Color(0x1FFFFFFF) else Color(0x8CFFFFFF),
             strongTint = if (dark) Color(0x52161B26) else Color(0xB3FFFFFF),

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -82,14 +84,13 @@ import app.bellterm.ui.components.NodeAvatar
 import app.bellterm.ui.components.Pill
 import app.bellterm.ui.components.SectionHeader
 import app.bellterm.ui.components.UpdateBanner
-import app.bellterm.ui.glass.CapsuleAction
 import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassCapsule
 import app.bellterm.ui.glass.GlassField
 import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.GlassScreen
-import app.bellterm.ui.glass.GroupShape
-import app.bellterm.ui.glass.glass
+import app.bellterm.ui.glass.LocalGlassStyle
+import app.bellterm.ui.glass.ToolbarAction
+import app.bellterm.ui.glass.appPanel
 import app.bellterm.ui.glass.pressScale
 import app.bellterm.ui.theme.NodeColors
 import app.bellterm.ui.theme.color
@@ -131,21 +132,21 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
         subtitle = if (nodes.isEmpty()) null else pluralStringResource(R.plurals.node_count, nodes.size, nodes.size),
         large = true,
         titleAccessory = if (attached > 0) {
-            { Pill(stringResource(R.string.attached_count, attached), MaterialTheme.colorScheme.tertiary, dot = true) }
+            { Pill(stringResource(R.string.attached_count, attached), attachedColor(), dot = true) }
         } else {
             null
         },
         actions = {
-            GlassCapsule {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (nodes.isNotEmpty()) {
-                    CapsuleAction(Icons.Default.Search, stringResource(R.string.search), onClick = {
+                    ToolbarAction(Icons.Default.Search, stringResource(R.string.search), onClick = {
                         searching = !searching
                         if (!searching) query = ""
                     }, modifier = Modifier.testTag("action:search"))
                 }
-                CapsuleAction(Icons.Default.Lock, stringResource(R.string.keys), onClick = navigation::keys, modifier = Modifier.testTag("action:keys"))
+                ToolbarAction(Icons.Default.Lock, stringResource(R.string.keys), onClick = navigation::keys, modifier = Modifier.testTag("action:keys"))
                 Box {
-                    CapsuleAction(Icons.Default.MoreVert, stringResource(R.string.more), onClick = { menu = true }, modifier = Modifier.testTag("action:more"))
+                    ToolbarAction(Icons.Default.MoreVert, stringResource(R.string.more), onClick = { menu = true }, modifier = Modifier.testTag("action:more"))
                     GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuItem(R.string.import_ssh_config, Icons.Default.Add) { menu = false; navigation.importConfig() }
                         MenuItem(R.string.known_hosts, Icons.Default.Lock) { menu = false; navigation.knownHosts() }
@@ -260,17 +261,23 @@ private fun MenuItem(label: Int, icon: Painter, destructive: Boolean = false, on
 
 @Composable
 private fun EmptyNodes(modifier: Modifier, navigation: NodesNavigation) {
+    val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
-                .glass(GroupShape, shadow = true)
+                .appPanel()
                 .padding(horizontal = 28.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            NodeAvatar("B", 0, size = 76.dp)
+            Box(
+                Modifier.size(60.dp).clip(MaterialTheme.shapes.medium).background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Notifications, null, Modifier.size(30.dp), tint = scheme.onPrimaryContainer)
+            }
             Text(stringResource(R.string.no_nodes_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
                 stringResource(R.string.no_nodes_text),
@@ -310,12 +317,12 @@ private fun NodeCard(
     val view = connection?.view?.collectAsState()?.value
     val interaction = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
-    Box(modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Box(modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .pressScale(interaction, 0.97f)
-                .glass(GroupShape)
+                .appPanel()
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
@@ -325,12 +332,12 @@ private fun NodeCard(
                         menu = true
                     },
                 )
-                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 6.dp)
+                .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)
                 .testTag("node:${node.title}"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                NodeAvatar(node.title, node.color, size = 50.dp)
+                NodeAvatar(node.title, node.color, size = 42.dp)
                 if (state is Connection.State.Connected) {
                     Box(
                         Modifier
@@ -338,14 +345,14 @@ private fun NodeCard(
                             .offset(3.dp, 3.dp)
                             .size(15.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .padding(3.dp)
                             .clip(CircleShape)
                             .background(AgentStatus.Done.color()),
                     )
                 }
             }
-            Spacer(Modifier.size(14.dp))
+            Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(node.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -369,7 +376,7 @@ private fun NodeCard(
                         when (state) {
                             is Connection.State.Connected -> Pill(
                                 stringResource(R.string.attached_summary, view?.workspaces?.size ?: 0, view?.agents?.size ?: 0),
-                                MaterialTheme.colorScheme.tertiary,
+                                attachedColor(),
                                 dot = true,
                             )
                             is Connection.State.Connecting -> Pill(stringResource(R.string.connecting), MaterialTheme.colorScheme.secondary, dot = true)
@@ -406,3 +413,6 @@ private fun NodeCard(
         }
     }
 }
+
+@Composable
+private fun attachedColor(): Color = if (LocalGlassStyle.current.dark) Color(0xFFB1DBBF) else Color(0xFF28543B)

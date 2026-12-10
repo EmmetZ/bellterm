@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
@@ -186,6 +187,9 @@ fun GlassSnackbarHost(
     onUserDismiss: (SnackbarData) -> Unit = {},
 ) {
     val currentOnDismiss by rememberUpdatedState(onUserDismiss)
+    val scheme = MaterialTheme.colorScheme
+    val terminal = LocalGlassStyle.current.terminal
+    val contentColor = if (terminal) Color.White else scheme.inverseOnSurface
     SnackbarHost(state, modifier) { data ->
         key(data) {
             val scope = rememberCoroutineScope()
@@ -222,18 +226,18 @@ fun GlassSnackbarHost(
                         }
                     },
                 shape = RoundedCornerShape(14.dp),
-                containerColor = Color(0xF21C212B),
-                contentColor = Color.White,
+                containerColor = if (terminal) Color(0xF21C212B) else scheme.inverseSurface,
+                contentColor = contentColor,
                 action = data.visuals.actionLabel?.let { label ->
                     {
                         TextButton(onClick = { if (state.currentSnackbarData === data) data.performAction() }, modifier = Modifier.widthIn(max = 96.dp)) {
-                            Text(label, color = MaterialTheme.colorScheme.inversePrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, color = scheme.inversePrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
                 dismissAction = {
                     IconButton(onClick = { dismissMessage() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), tint = contentColor, modifier = Modifier.size(18.dp))
                     }
                 },
             ) {
@@ -263,70 +267,38 @@ private fun GlassTopBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         onBack?.let {
-            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = it, modifier = Modifier.testTag("back"))
+            ToolbarAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = it, modifier = Modifier.testTag("back"))
         }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    title,
-                    style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                titleAccessory?.invoke()
-            }
-            subtitle?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Text(
+                title,
+                style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null || titleAccessory != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    subtitle?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    titleAccessory?.invoke()
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
-/** A round glass button holding one icon. */
 @Composable
-fun GlassIconButton(
-    icon: ImageVector,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    tint: Color = LocalGlassStyle.current.tint,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier
-            .size(size)
-            .pressScale(interaction, 0.9f)
-            .glass(CircleShape, tint = tint, highlight = LocalGlassStyle.current.smallHighlight)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription, tint = contentColor, modifier = Modifier.size(size * 0.5f))
-    }
-}
-
-/** A glass capsule grouping several [CapsuleAction]s, as an iOS 26 toolbar does. */
-@Composable
-fun GlassCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier.height(44.dp).glass(CircleShape, highlight = LocalGlassStyle.current.smallHighlight).padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-fun CapsuleAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ToolbarAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -340,7 +312,7 @@ fun CapsuleAction(icon: ImageVector, contentDescription: String, onClick: () -> 
     }
 }
 
-/** A capsule button; [primary] fills it with the accent and refracts the backdrop at its rim. */
+/** Primary app actions use the application palette's tonal fill. */
 @Composable
 fun GlassButton(
     text: String,
@@ -354,21 +326,31 @@ fun GlassButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val style = LocalGlassStyle.current
+    val scheme = MaterialTheme.colorScheme
+    val tonalPrimary = primary && !destructive && !style.terminal
     val fill = when {
-        destructive -> MaterialTheme.colorScheme.error.copy(alpha = if (style.dark) 0.2f else 0.12f)
+        destructive -> scheme.error.copy(alpha = if (style.dark) 0.2f else 0.12f)
+        tonalPrimary -> scheme.primaryContainer
         primary -> accent.copy(alpha = 0.88f)
         else -> style.tint
     }
     val content = when {
-        destructive -> MaterialTheme.colorScheme.error
+        destructive -> scheme.error
+        tonalPrimary -> scheme.onPrimaryContainer
         primary -> if (accent.luminance() > 0.5f) Color(0xFF10151C) else Color.White
-        else -> MaterialTheme.colorScheme.onSurface
+        else -> scheme.onSurface
+    }
+    val tint = if (enabled) fill else fill.copy(alpha = fill.alpha * 0.4f)
+    val surface = if (tonalPrimary) {
+        Modifier.clip(MaterialTheme.shapes.small).background(tint)
+    } else {
+        Modifier.glass(CircleShape, tint = tint, lens = primary && enabled, shadow = primary && enabled)
     }
     Row(
         modifier
             .heightIn(min = 48.dp)
             .pressScale(interaction, 0.96f)
-            .glass(CircleShape, tint = if (enabled) fill else fill.copy(alpha = fill.alpha * 0.4f), lens = primary && enabled, shadow = primary && enabled)
+            .then(surface)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -380,7 +362,7 @@ fun GlassButton(
     }
 }
 
-/** A segmented control: a glass track with a sliding raised thumb, COUI style. */
+/** A segmented control with a sliding tonal selection. */
 @Composable
 fun GlassSegmented(
     options: List<String>,
@@ -388,13 +370,13 @@ fun GlassSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = LocalGlassStyle.current
+    val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(44.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (style.dark) 0.08f else 0.06f))
+            .background(scheme.surfaceContainerHighest)
             .padding(3.dp),
     ) {
         val width = maxWidth / options.size.coerceAtLeast(1)
@@ -404,17 +386,14 @@ fun GlassSegmented(
                 .offset(x = offset)
                 .width(width)
                 .fillMaxHeight()
-                .glass(
-                    CircleShape,
-                    tint = if (style.dark) Color(0x5CFFFFFF) else Color(0xF2FFFFFF),
-                    highlight = style.smallHighlight,
-                    shadow = !style.dark,
-                ),
+                .clip(CircleShape)
+                .background(scheme.primaryContainer),
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { index, label ->
+                val isSelected = index == selected
                 val color by animateColorAsState(
-                    if (index == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     label = "segment",
                 )
                 Box(
@@ -422,6 +401,7 @@ fun GlassSegmented(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(CircleShape)
+                        .semantics { this.selected = isSelected }
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(index) }
                         .testTag("segment:$label"),
                     contentAlignment = Alignment.Center,
@@ -430,7 +410,7 @@ fun GlassSegmented(
                         label,
                         color = color,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (index == selected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 6.dp),
@@ -441,19 +421,22 @@ fun GlassSegmented(
     }
 }
 
-/** A rounded glass group of rows, the container every settings-like list uses. */
+/** A solid panel for application lists and groups of controls. */
 @Composable
-fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Modifier.appPanel() = clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerLow)
+
+@Composable
+internal fun AppGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .glass(GroupShape),
+            .appPanel(),
         content = content,
     )
 }
 
-/** A hairline between the rows of a [GlassGroup], inset past their leading content. */
+/** A hairline between the rows of an [AppGroup], inset past their leading content. */
 @Composable
 fun GlassDivider(start: Dp = 16.dp) {
     HorizontalDivider(
@@ -560,7 +543,14 @@ val MenuShape = RoundedCornerShape(22.dp)
 
 /** Popups, drawers and dialogs live in their own windows with nothing to blur, so they stay opaque for legibility. */
 @Composable
-fun menuColor(): Color = if (LocalGlassStyle.current.dark) Color(0xFF222833) else Color(0xFFFFFFFF)
+fun menuColor(): Color {
+    val style = LocalGlassStyle.current
+    return when {
+        !style.terminal -> MaterialTheme.colorScheme.surfaceContainerHigh
+        style.dark -> Color(0xFF222833)
+        else -> Color.White
+    }
+}
 
 /** One action in a [GlassMenu]; [destructive] ones are drawn in the error colour. */
 @Composable

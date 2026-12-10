@@ -21,8 +21,8 @@ import app.bellterm.R
 import app.bellterm.data.UpdateChecker
 import app.bellterm.data.UpdateInfo
 import app.bellterm.data.UpdateState
+import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.glass.GlassButton
-import app.bellterm.ui.glass.GlassGroup
 
 /** Opens the release's APK in the browser; no browser installed is the only failure, with nothing better to offer. */
 @Composable
@@ -39,7 +39,7 @@ fun UpdateBanner(updates: UpdateChecker, modifier: Modifier = Modifier) {
     val info = (state as? UpdateState.Available)?.info?.takeIf { it.versionCode != skipped } ?: return
     val language = LocalContext.current.resources.configuration.locales[0].language
     val download = rememberOpenDownload()
-    GlassGroup(modifier.padding(vertical = 8.dp)) {
+    AppGroup(modifier.padding(vertical = 8.dp)) {
         Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
             Text(stringResource(R.string.update_available_title, info.versionName), style = MaterialTheme.typography.titleMedium)
             info.notesFor(language).takeIf { it.isNotEmpty() }?.let { notes ->

@@ -1,6 +1,7 @@
 package app.bellterm.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -14,15 +15,78 @@ import androidx.compose.ui.unit.sp
 import app.bellterm.core.AgentStatus
 import app.bellterm.ui.glass.GlassTheme
 
-// Bellterm's palette: teal for the bell, deep slate around it, and a brass
-// counterpoint. Every screen draws from these through the colour scheme.
 private val Brass = Color(0xFFC98A1B)
 private val BrassLight = Color(0xFFF2B84B)
 private val Slate = Color(0xFF1B2230)
 private val Teal = Color(0xFF2F9E9A)
 private val TealLight = Color(0xFF7FD6D2)
 
-private val LightScheme = lightColorScheme(
+private val LightAppScheme = lightColorScheme(
+    primary = Color(0xFF2F5B85),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFC3DDF6),
+    onPrimaryContainer = Color(0xFF153755),
+    secondary = Color(0xFF455F79),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDDE8F3),
+    onSecondaryContainer = Color(0xFF1E354C),
+    tertiary = Color(0xFF5D4E7C),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFEAE1F6),
+    onTertiaryContainer = Color(0xFF382A53),
+    background = Color(0xFFEDF1F3),
+    onBackground = Color(0xFF172234),
+    surface = Color(0xFFEDF1F3),
+    onSurface = Color(0xFF172234),
+    onSurfaceVariant = Color(0xFF536375),
+    surfaceVariant = Color(0xFFE1E7EF),
+    surfaceTint = Color(0xFF2F5B85),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFFCFDFE),
+    surfaceContainerHigh = Color(0xFFF8FAFC),
+    surfaceContainerHighest = Color(0xFFDDE5ED),
+    outline = Color(0xFF65778B),
+    outlineVariant = Color(0xFFD7E0E6),
+    inverseSurface = Color(0xFF253146),
+    inverseOnSurface = Color(0xFFF1F4FA),
+    inversePrimary = Color(0xFFA9CAF3),
+)
+
+private val DarkAppScheme = darkColorScheme(
+    primary = Color(0xFFA9CAF3),
+    onPrimary = Color(0xFF152B48),
+    primaryContainer = Color(0xFF2D4B72),
+    onPrimaryContainer = Color(0xFFEBF4FF),
+    secondary = Color(0xFFB6C6DB),
+    onSecondary = Color(0xFF273B53),
+    secondaryContainer = Color(0xFF34465C),
+    onSecondaryContainer = Color(0xFFDBE8F9),
+    tertiary = Color(0xFFCEC0EC),
+    onTertiary = Color(0xFF34294F),
+    tertiaryContainer = Color(0xFF4B3C66),
+    onTertiaryContainer = Color(0xFFEDE3FF),
+    background = Color(0xFF111727),
+    onBackground = Color(0xFFEDF1F8),
+    surface = Color(0xFF111727),
+    onSurface = Color(0xFFEDF1F8),
+    onSurfaceVariant = Color(0xFFB4C1D2),
+    surfaceVariant = Color(0xFF303C50),
+    surfaceTint = Color(0xFFA9CAF3),
+    surfaceContainerLowest = Color(0xFF0D1321),
+    surfaceContainerLow = Color(0xFF1F293B),
+    surfaceContainer = Color(0xFF232E42),
+    surfaceContainerHigh = Color(0xFF273247),
+    surfaceContainerHighest = Color(0xFF303C52),
+    outline = Color(0xFF8999AE),
+    outlineVariant = Color(0xFF39465C),
+    inverseSurface = Color(0xFFE1E9F5),
+    inverseOnSurface = Color(0xFF233147),
+    inversePrimary = Color(0xFF2F5B85),
+)
+
+// Session controls keep their original palette around the selected terminal colours.
+private val LightSessionScheme = lightColorScheme(
     primary = Color(0xFF00696A),
     onPrimary = Color.White,
     primaryContainer = Color(0xFF9CF1F0),
@@ -45,7 +109,7 @@ private val LightScheme = lightColorScheme(
     outlineVariant = Color(0xFFD6CFC2),
 )
 
-private val DarkScheme = darkColorScheme(
+private val DarkSessionScheme = darkColorScheme(
     primary = TealLight,
     onPrimary = Color(0xFF003737),
     primaryContainer = Color(0xFF004F50),
@@ -94,22 +158,26 @@ fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-fun belltermColorScheme(dark: Boolean) = if (dark) DarkScheme else LightScheme
+fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppScheme
 
-/** Session chrome shares the terminal's palette, independently of the app. */
-@Composable
-fun TerminalSessionTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
+internal fun terminalSessionColorScheme(scheme: TerminalScheme): ColorScheme {
     val background = Color(0xff000000 or scheme.background)
     val foreground = Color(0xff000000 or scheme.foreground)
-    val colors = belltermColorScheme(scheme.dark).copy(
+    val base = if (scheme.dark) DarkSessionScheme else LightSessionScheme
+    return base.copy(
         background = background,
         onBackground = foreground,
         surface = background,
         onSurface = foreground,
         onSurfaceVariant = foreground.copy(alpha = 0.72f),
     )
-    MaterialTheme(colorScheme = colors) {
-        GlassTheme(dark = scheme.dark, content = content)
+}
+
+/** Session chrome shares the terminal's palette, independently of the app. */
+@Composable
+fun TerminalSessionTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = terminalSessionColorScheme(scheme)) {
+        GlassTheme(dark = scheme.dark, terminal = true, content = content)
     }
 }
 

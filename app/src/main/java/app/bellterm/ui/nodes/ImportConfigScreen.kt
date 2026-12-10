@@ -41,8 +41,7 @@ import app.bellterm.ui.components.SectionHeader
 import app.bellterm.ui.glass.GlassButton
 import app.bellterm.ui.glass.GlassField
 import app.bellterm.ui.glass.GlassScreen
-import app.bellterm.ui.glass.GroupShape
-import app.bellterm.ui.glass.glass
+import app.bellterm.ui.glass.appPanel
 import org.json.JSONObject
 
 /** One `Host` alias from an OpenSSH configuration, as `ssh_config.rs` reads it. */
@@ -164,7 +163,7 @@ fun ImportConfigScreen(app: BelltermApp, onDone: () -> Unit) {
         LazyColumn(Modifier.imePadding(), contentPadding = padding) {
             item {
                 Column(
-                    Modifier.padding(horizontal = 16.dp).glass(GroupShape).padding(18.dp),
+                    Modifier.padding(horizontal = 16.dp).appPanel().padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(stringResource(R.string.import_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
