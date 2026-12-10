@@ -41,8 +41,8 @@ android {
         // loader supports from API 29; older releases refuse the library.
         minSdk = 29
         targetSdk = 36
-        versionCode = 10109
-        versionName = "1.1.9"
+        versionCode = 10110
+        versionName = "1.1.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google Play does not allow an app to update itself outside Play, so
         // the Play bundle (-Pbellterm.play=true) leaves out the update check.

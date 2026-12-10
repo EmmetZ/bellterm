@@ -25,7 +25,7 @@ class ShellViewTest {
         assertEquals(2, view.workspace?.ahead)
         assertNull(view.workspace?.behind)
         assertEquals(AgentStatus.Blocked, view.workspace?.status)
-        assertEquals(listOf("shell", "agent"), view.tabsOf("w1").map { it.label })
+        assertEquals(listOf("agent", "shell"), view.tabsOf("w1").map { it.label })
         assertEquals("agent", view.tab?.label)
         assertEquals("/src/api", view.panesOf("w1:t2").single().cwd)
         val agent = view.agentIn("p2")!!

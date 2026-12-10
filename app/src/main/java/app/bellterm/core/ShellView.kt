@@ -82,7 +82,8 @@ data class ShellView(
     val workspace: Workspace? get() = workspaces.firstOrNull { it.id == focusedWorkspace }
     val tab: Tab? get() = tabs.firstOrNull { it.id == focusedTab }
 
-    fun tabsOf(workspace: String) = tabs.filter { it.workspace == workspace }.sortedBy { it.number }
+    // The daemon sends tabs in their display order.
+    fun tabsOf(workspace: String) = tabs.filter { it.workspace == workspace }
 
     fun panesOf(tab: String) = panes.filter { it.tab == tab }
 
