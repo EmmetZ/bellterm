@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -77,10 +76,10 @@ class MenuUiTest {
                 // padded animation layer. The old alpha clip leaves it white.
                 val y = (bounds.bottom + with(compose.density) { 2.dp.toPx() }).roundToInt()
                 val shadow = pixels[x, y]
-                assertTrue("dark=$isDark progress=$fraction shadow must survive the fade: $shadow", shadow.red < 0.995f)
                 File(folder, "menu-${if (isDark) "dark" else "light"}-$frame.png").outputStream().use {
                     image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
+                assertTrue("dark=$isDark progress=$fraction shadow must survive the fade: $shadow", shadow.red < 0.995f)
             }
             compose.runOnIdle { progress = 0f }
             val hidden = compose.onRoot().captureToImage().toPixelMap()
