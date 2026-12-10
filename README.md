@@ -251,8 +251,8 @@ dependencies (it uses its own resolver), prefetch them into the Zig cache with
 
 The release build is minified. To sign it with your own key, point the build
 at a keystore through environment variables (or Gradle properties of the same
-names, such as in `~/.gradle/gradle.properties`); without them it is signed
-with the debug key:
+names, such as in `~/.gradle/gradle.properties`). Release builds fail when
+signing is missing; use `assembleDebug` for local development:
 
 ```sh
 keytool -genkeypair -keystore bellterm-release.jks -alias bellterm \
@@ -279,6 +279,20 @@ Manual runs remain available with **build_only** enabled by default. Disable
 it explicitly to run the original verification pipeline. Version-tag builds
 compile the release APK without running tests. The publishing process below
 describes the separate upstream Release workflow.
+
+Configure these repository Actions secrets before building: `BELLTERM_KEYSTORE_BASE64`
+(the Base64-encoded keystore), `BELLTERM_KEYSTORE_PASSWORD`, `BELLTERM_KEY_ALIAS`,
+and `BELLTERM_KEY_PASSWORD`. Generate and back up the keystore once, then keep
+using it for every version. CI restores it only in the runner's temporary
+directory, checks the APK's signature against its certificate, and removes the
+temporary files. The `bellterm-signing-certificate` artifact contains only the
+public certificate and its SHA-256 fingerprint. Once recorded in
+`app/signing-certificate.sha256`, that fingerprint also prevents a different
+keystore from silently changing the identity of future builds.
+
+Earlier CI artifacts used temporary debug keys and cannot be updated by this
+release key. Preserving an existing installation requires its original signing
+key; otherwise handle the app's local data and device keys before reinstalling.
 
 ### Publishing an update
 

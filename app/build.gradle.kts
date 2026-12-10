@@ -6,6 +6,30 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Keep credentials outside the checkout; both local builds and CI use this configuration.
+fun signing(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotEmpty() } ?: providers.gradleProperty(name).orNull
+
+val releaseKeystore = signing("BELLTERM_KEYSTORE")?.let { file(it) }
+val releaseStorePassword = signing("BELLTERM_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signing("BELLTERM_KEY_ALIAS")
+val releaseKeyPassword = signing("BELLTERM_KEY_PASSWORD") ?: releaseStorePassword
+val missingSigning = listOfNotNull(
+    "BELLTERM_KEYSTORE".takeIf { releaseKeystore == null },
+    "BELLTERM_KEYSTORE_PASSWORD".takeIf { releaseStorePassword.isNullOrEmpty() },
+    "BELLTERM_KEY_ALIAS".takeIf { releaseKeyAlias.isNullOrEmpty() },
+    "BELLTERM_KEY_PASSWORD".takeIf { releaseKeyPassword.isNullOrEmpty() },
+)
+val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+    doLast {
+        if (missingSigning.isNotEmpty()) {
+            throw GradleException("Release signing is required; configure ${missingSigning.joinToString()}. Use assembleDebug for local development.")
+        }
+        if (releaseKeystore?.isFile != true) throw GradleException("The release keystore file does not exist.")
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
+
 android {
     namespace = "app.bellterm"
     compileSdk = 37
@@ -29,19 +53,12 @@ android {
         }
     }
 
-    // A release keystore comes from BELLTERM_* environment variables or Gradle
-    // properties of the same names, never from the repository; see README.md.
-    fun signing(name: String): String? =
-        System.getenv(name)?.takeIf { it.isNotEmpty() } ?: providers.gradleProperty(name).orNull
-    val keystore = signing("BELLTERM_KEYSTORE")
     signingConfigs {
-        if (keystore != null) {
-            create("release") {
-                storeFile = file(keystore)
-                storePassword = signing("BELLTERM_KEYSTORE_PASSWORD")
-                keyAlias = signing("BELLTERM_KEY_ALIAS")
-                keyPassword = signing("BELLTERM_KEY_PASSWORD") ?: signing("BELLTERM_KEYSTORE_PASSWORD")
-            }
+        create("release") {
+            storeFile = releaseKeystore
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
 
@@ -49,8 +66,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Without a release keystore the build still installs, signed with the debug key.
-            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -74,6 +90,8 @@ android {
 // It needs Zig 0.15.2 for libghostty-vt; see README.md.
 val cargoProfile = providers.gradleProperty("herdr.rustProfile").orElse("release")
 val buildRust = tasks.register<Exec>("buildRust") {
+    // Fail a release with missing signing before doing the native compilation.
+    mustRunAfter(checkReleaseSigning)
     val native = rootProject.layout.projectDirectory.dir("native")
     val out = layout.buildDirectory.dir("rustJniLibs")
     workingDir = native.asFile

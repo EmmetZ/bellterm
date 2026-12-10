@@ -45,6 +45,41 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Prepare release signing
+        id: signing
+        env:
+          BELLTERM_KEYSTORE_BASE64: ${{ secrets.BELLTERM_KEYSTORE_BASE64 }}
+          BELLTERM_KEYSTORE_PASSWORD: ${{ secrets.BELLTERM_KEYSTORE_PASSWORD }}
+          BELLTERM_KEY_ALIAS: ${{ secrets.BELLTERM_KEY_ALIAS }}
+          BELLTERM_KEY_PASSWORD: ${{ secrets.BELLTERM_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in BELLTERM_KEYSTORE_BASE64 BELLTERM_KEYSTORE_PASSWORD BELLTERM_KEY_ALIAS BELLTERM_KEY_PASSWORD; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          signing_dir="$RUNNER_TEMP/bellterm-signing"
+          mkdir -p "$signing_dir"
+          keystore="$signing_dir/release.jks"
+          printf '%s' "$BELLTERM_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          keytool -exportcert -keystore "$keystore" -alias "$BELLTERM_KEY_ALIAS" \
+            -storepass:env BELLTERM_KEYSTORE_PASSWORD -file "$signing_dir/certificate.der"
+          fingerprint=$(sha256sum "$signing_dir/certificate.der" | cut -d' ' -f1)
+          # The first signed build establishes the public pin; later builds must match it.
+          if [[ -f app/signing-certificate.sha256 ]]; then
+            pinned=$(tr -d '[:space:]' < app/signing-certificate.sha256)
+            if [[ $fingerprint != "$pinned" ]]; then
+              echo "::error::Signing certificate differs from app/signing-certificate.sha256"
+              exit 1
+            fi
+          fi
+          printf '%s\n' "$fingerprint" > "$signing_dir/certificate.sha256"
+          printf 'sha256=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+          printf 'BELLTERM_KEYSTORE=%s\n' "$keystore" >> "$GITHUB_ENV"
+
       # libghostty-vt-sys builds Ghostty with Zig; its pinned commit needs 0.15.2.
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -97,19 +132,54 @@ jobs:
 
       - name: Unit tests and APKs
         if: ${{ github.event_name != 'push' && !inputs.build_only }}
+        env:
+          BELLTERM_KEYSTORE_PASSWORD: ${{ secrets.BELLTERM_KEYSTORE_PASSWORD }}
+          BELLTERM_KEY_ALIAS: ${{ secrets.BELLTERM_KEY_ALIAS }}
+          BELLTERM_KEY_PASSWORD: ${{ secrets.BELLTERM_KEY_PASSWORD }}
         run: ./gradlew --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
 
       - name: Release APK only
         if: ${{ github.event_name == 'push' || inputs.build_only }}
+        env:
+          BELLTERM_KEYSTORE_PASSWORD: ${{ secrets.BELLTERM_KEYSTORE_PASSWORD }}
+          BELLTERM_KEY_ALIAS: ${{ secrets.BELLTERM_KEY_ALIAS }}
+          BELLTERM_KEY_PASSWORD: ${{ secrets.BELLTERM_KEY_PASSWORD }}
         run: ./gradlew --console=plain assembleRelease
 
       # The release workflow builds this for Google Play; it must not check
       # dl.bellterm.app for updates.
       - name: Play bundle
         if: ${{ github.event_name != 'push' && !inputs.build_only }}
+        env:
+          BELLTERM_KEYSTORE_PASSWORD: ${{ secrets.BELLTERM_KEYSTORE_PASSWORD }}
+          BELLTERM_KEY_ALIAS: ${{ secrets.BELLTERM_KEY_ALIAS }}
+          BELLTERM_KEY_PASSWORD: ${{ secrets.BELLTERM_KEY_PASSWORD }}
         run: |
           ./gradlew --console=plain -Pbellterm.play=true bundleRelease
           grep -q 'UPDATE_CHECK = false' app/build/generated/source/buildConfig/release/app/bellterm/BuildConfig.java
+
+      - name: Verify release signing certificate
+        env:
+          EXPECTED_SIGNING_SHA256: ${{ steps.signing.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          report="$RUNNER_TEMP/bellterm-signing/verification.txt"
+          "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > "$report"
+          mapfile -t digests < <(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$report")
+          if [[ ${#digests[@]} != 1 ]]; then
+            echo "::error::Expected exactly one APK signing certificate"
+            exit 1
+          fi
+          if [[ ${digests[0]} != "$EXPECTED_SIGNING_SHA256" ]]; then
+            echo "::error::The APK was not signed by the configured release certificate"
+            exit 1
+          fi
+          if grep -q 'certificate DN:.*CN=Android Debug' "$report"; then
+            echo "::error::Refusing an APK signed with an Android debug certificate"
+            exit 1
+          fi
+          printf 'APK signing certificate SHA-256: `%s`\n' "${digests[0]}" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -119,6 +189,20 @@ jobs:
             app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload public signing certificate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bellterm-signing-certificate
+          path: |
+            ${{ runner.temp }}/bellterm-signing/certificate.der
+            ${{ runner.temp }}/bellterm-signing/certificate.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/bellterm-signing"
 
   # Issue #29: Herdr's own client switches to the machines its host saved with
   # `herdr machine add`; Bellterm lists them and attaches through the host's
