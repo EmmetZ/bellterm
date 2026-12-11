@@ -28,6 +28,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import app.bellterm.BelltermApp
+import app.bellterm.R
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
@@ -65,11 +67,14 @@ class SessionToolbarUiTest {
 
     @Test
     fun statusDotsAndNotificationUseTheSessionColours() {
-        val scheme = TerminalSchemes.byId("bellterm-dark", dark = true)
-        val colors = terminalChromeColorScheme(scheme)
+        val darkScheme = TerminalSchemes.byId("bellterm-dark", dark = true)
+        val lightScheme = TerminalSchemes.byId("bellterm-light", dark = false)
+        var scheme by mutableStateOf(darkScheme)
+        val darkColors = terminalChromeColorScheme(darkScheme)
         val snackbar = SnackbarHostState()
         compose.setContent {
             TerminalChromeTheme(scheme) {
+                val colors = MaterialTheme.colorScheme
                 Column(Modifier.width(300.dp).background(colors.surface)) {
                     Row {
                         for (status in AgentStatus.entries) {
@@ -84,14 +89,25 @@ class SessionToolbarUiTest {
             }
         }
         val idle = compose.onNodeWithTag("Idle").captureToImage().toPixelMap()
-        assertEquals(colors.surface.toArgb(), idle[idle.width / 2, idle.height / 2].toArgb())
+        assertEquals(darkColors.surface.toArgb(), idle[idle.width / 2, idle.height / 2].toArgb())
         assertTrue((0 until idle.width / 2).any { idle[it, idle.height / 2].toArgb() == 0xffa6da95.toInt() })
         for ((status, expected) in mapOf("Working" to 0xffeed49f, "Blocked" to 0xffed8796, "Done" to 0xff8bd5ca)) {
             val dot = compose.onNodeWithTag(status).captureToImage().toPixelMap()
             assertEquals(status, expected.toInt(), dot[dot.width / 2, dot.height / 2].toArgb())
         }
-        val notification = compose.onNodeWithTag("notification").captureToImage().toPixelMap()
-        assertEquals(colors.surfaceContainerHighest.toArgb(), notification[notification.width / 20, notification.height / 2].toArgb())
+        val dismissLabel = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.dismiss_notification)
+        for (palette in listOf(darkScheme, lightScheme)) {
+            compose.runOnIdle { scheme = palette }
+            val colors = terminalChromeColorScheme(palette)
+            val notification = compose.onNodeWithTag("notification").captureToImage().toPixelMap()
+            assertEquals(colors.surfaceContainerHighest.toArgb(), notification[notification.width / 20, notification.height / 2].toArgb())
+
+            val close = compose.onNodeWithContentDescription(dismissLabel, useUnmergedTree = true).captureToImage().toPixelMap()
+            val foreground = colors.onSurface.toArgb()
+            assertTrue("${palette.id} notification close icon uses the theme foreground", (0 until close.height).any { y ->
+                (0 until close.width).any { x -> close[x, y].toArgb() == foreground }
+            })
+        }
     }
 
     @Test

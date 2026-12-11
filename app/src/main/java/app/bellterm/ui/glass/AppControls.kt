@@ -230,7 +230,12 @@ fun AppSnackbarHost(
                 },
                 dismissAction = {
                     IconButton(onClick = { dismissMessage() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.dismiss_notification), modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.Close,
+                            stringResource(R.string.dismiss_notification),
+                            modifier = Modifier.size(18.dp),
+                            tint = scheme.onSurface,
+                        )
                     }
                 },
             ) {

@@ -1,0 +1,1 @@
+Improve the visibility of the close icon on terminal notifications in light and dark themes.
