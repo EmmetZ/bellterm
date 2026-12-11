@@ -21,7 +21,7 @@ loader only supports from Android 10.
 | Workspaces | The navigation drawer (☰), with branch, ahead/behind, linked worktree, and the daemon's status dot. **New workspace** at the bottom. The drawer lists workspaces and agents; tabs are switched from the tab row. |
 | Tabs | The compact tab strip in the top bar shows each tab's status dot. Open **⋮ → New tab** to name a tab or leave its name blank for Herdr to number it. |
 | Panes | Drawn as Herdr lays them out. Tap a pane to focus it; split, zoom, and close from the ⋮ menu. |
-| Agents | Listed in the drawer with **Working / Needs input / Done / Idle**; tap one to jump to its pane. When the app is in the background, the daemon's own "needs input" and "finished" notifications become Android notifications. |
+| Agents | Listed in the drawer with **Working / Needs input / Done / Idle**; tap one to jump to its pane. Agent notifications appear for panes outside your focus. The current session shows a banner for another pane. Other hosts and background sessions use Android notifications. Completion notifications are silent and open the agent’s pane. |
 
 ### Reaching hosts
 

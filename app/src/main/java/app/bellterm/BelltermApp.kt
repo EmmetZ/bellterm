@@ -20,6 +20,8 @@ import app.bellterm.data.RouteException
 import app.bellterm.data.RouteProblem
 import app.bellterm.data.SettingsStore
 import app.bellterm.data.UpdateChecker
+import app.bellterm.core.NotificationRouter
+import app.bellterm.service.postAgentNotification
 import app.bellterm.service.ConnectionService
 import app.bellterm.ui.terminal.FontManager
 import app.bellterm.ui.theme.TerminalScheme
@@ -57,9 +59,7 @@ class BelltermApp : Application() {
     private val _connections = MutableStateFlow<Map<String, Connection>>(emptyMap())
     val connections: StateFlow<Map<String, Connection>> = _connections
 
-    /** Whether an activity is showing, so notifications only go out when not. */
-    @Volatile
-    var foreground = false
+    internal val notifications = NotificationRouter { node, event -> postAgentNotification(node, event) }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguages.wrap(base))
 
@@ -124,7 +124,11 @@ class BelltermApp : Application() {
                 connection.fail(it.message.orEmpty())
                 return@launch
             }
-            connection.start(document)
+            connection.start(document) { event ->
+                scope.launch {
+                    if (_connections.value[node.id] === connection) notifications.deliver(node, event)
+                }
+            }
             // Settings can change while the route is loading and the connection has no native ID yet.
             withContext(Dispatchers.Main) {
                 val currentTheme = terminalScheme()

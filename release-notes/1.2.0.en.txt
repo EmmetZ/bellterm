@@ -1,0 +1,1 @@
+An agent finishing in another pane now sends one silent reminder with its name. The pane you are using stays quiet. Tap the reminder to open the agent’s pane, even when another host is on screen.

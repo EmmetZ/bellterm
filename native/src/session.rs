@@ -17,7 +17,10 @@ use crossbeam_channel::{Receiver, Sender, bounded, never, select};
 use herdr_client::{
     ClientEvent, ClientHandle, ConnectOptions, ConnectTarget, MIN_HERDR_VERSION, Method, Transport,
     VersionMismatch,
-    protocol::{ClientPaneInputEvent, ClientSurfaceSize, PaneSurfaceFrame, ServerMessage},
+    protocol::{
+        ClientPaneInputEvent, ClientSurfaceSize, PaneSurfaceFrame, SemanticNotificationKind,
+        ServerMessage,
+    },
 };
 use serde_json::{Value, json};
 use std::{
@@ -62,7 +65,7 @@ pub enum UiEvent {
     Notification {
         title: String,
         body: Option<String>,
-        attention: bool,
+        kind: SemanticNotificationKind,
         pane: Option<String>,
     },
     Clipboard {
@@ -150,6 +153,28 @@ fn connector_mismatch(error: &Error) -> Option<VersionMismatch> {
 }
 
 impl UiEvent {
+    fn from_message(message: ServerMessage) -> Option<Self> {
+        match message {
+            ServerMessage::SemanticNotification(note) => Some(Self::Notification {
+                title: note.title,
+                body: note.body,
+                kind: note.kind,
+                pane: note.pane_id,
+            }),
+            // Client shells receive semantic notifications. Notify carries terminal
+            // sound or toast effects for the same transition and has no pane identity.
+            ServerMessage::Notify { .. } => None,
+            ServerMessage::Clipboard { data } => {
+                clipboard::decode(&data).map(|text| Self::Clipboard { text })
+            }
+            ServerMessage::TerminalBell { count } => {
+                tracing::debug!(count, "terminal bell");
+                Some(Self::Bell)
+            }
+            _ => None,
+        }
+    }
+
     pub fn to_json(&self) -> String {
         match self {
             Self::Connected { server_version } => {
@@ -167,11 +192,11 @@ impl UiEvent {
             Self::Notification {
                 title,
                 body,
-                attention,
+                kind,
                 pane,
             } => json!({
                 "type": "notification", "title": title, "body": body,
-                "attention": attention, "pane": pane,
+                "kind": kind, "pane": pane,
             }),
             Self::Clipboard { text } => json!({"type": "clipboard", "text": text}),
             Self::Bell => json!({"type": "bell"}),
@@ -686,7 +711,11 @@ impl Pump {
             ClientEvent::CommandRejected { reason, .. } => self.shared.emit(UiEvent::Rejected {
                 reason: reason.to_string(),
             }),
-            ClientEvent::Message(message) => self.message(message),
+            ClientEvent::Message(message) => {
+                if let Some(event) = UiEvent::from_message(message) {
+                    self.shared.emit(event);
+                }
+            }
             ClientEvent::VersionMismatch(mismatch) => self.shared.emit(mismatch.into()),
             ClientEvent::Disconnected { reason, .. } => {
                 if let Some(mismatch) = lock(&self.shared.mismatch).take() {
@@ -696,38 +725,6 @@ impl Pump {
                 self.shared
                     .emit(refusal.unwrap_or(UiEvent::Disconnected { reason }));
             }
-        }
-    }
-
-    fn message(&self, message: ServerMessage) {
-        match message {
-            ServerMessage::Clipboard { data } => {
-                if let Some(text) = clipboard::decode(&data) {
-                    self.shared.emit(UiEvent::Clipboard { text });
-                }
-            }
-            ServerMessage::SemanticNotification(note) => {
-                use herdr_client::protocol::SemanticNotificationKind as Kind;
-                self.shared.emit(UiEvent::Notification {
-                    title: note.title,
-                    body: note.body,
-                    attention: matches!(note.kind, Kind::NeedsAttention),
-                    pane: note.pane_id,
-                });
-            }
-            ServerMessage::Notify { message, body, .. } => {
-                self.shared.emit(UiEvent::Notification {
-                    title: message,
-                    body,
-                    attention: false,
-                    pane: None,
-                });
-            }
-            ServerMessage::TerminalBell { count } => {
-                tracing::debug!(count, "terminal bell");
-                self.shared.emit(UiEvent::Bell);
-            }
-            _ => {}
         }
     }
 }

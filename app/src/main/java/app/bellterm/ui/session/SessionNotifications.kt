@@ -6,13 +6,13 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
-import app.bellterm.core.Connection
+import app.bellterm.core.AgentNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private class NotificationVisuals(
-    val event: Connection.Event.Notification,
+    val event: AgentNotification,
     override val actionLabel: String?,
 ) : SnackbarVisuals {
     override val message = listOfNotNull(event.title, event.body).joinToString(" — ")
@@ -23,10 +23,10 @@ private class NotificationVisuals(
 /** UI-only coalescing: nothing here acknowledges or changes a daemon/system notification. */
 internal class SessionNotifications(private val snackbar: SnackbarHostState) {
     private class Pending(var job: Job? = null)
-    private val pending = linkedMapOf<Connection.Event.Notification, Pending>()
-    private val dismissed = linkedMapOf<Connection.Event.Notification, Long>()
+    private val pending = linkedMapOf<AgentNotification, Pending>()
+    private val dismissed = linkedMapOf<AgentNotification, Long>()
 
-    fun enqueue(event: Connection.Event.Notification, scope: CoroutineScope, showLabel: String, onShow: () -> Unit) {
+    fun enqueue(event: AgentNotification, scope: CoroutineScope, showLabel: String, onShow: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
         dismissed.entries.removeAll { now - it.value >= QUIET_PERIOD_MS }
         if (dismissed.containsKey(event)) {

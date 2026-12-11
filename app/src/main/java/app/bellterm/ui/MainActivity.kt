@@ -104,14 +104,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as BelltermApp
-        app.foreground = true
         // At most daily; a process kept alive by a connection still rechecks.
         app.scope.launch { app.updates.check(force = false) }
-    }
-
-    override fun onStop() {
-        (application as BelltermApp).foreground = false
-        super.onStop()
     }
 
     /**
@@ -202,7 +196,9 @@ class MainActivity : ComponentActivity() {
                             app = app,
                             connection = connection,
                             scheme = terminalScheme,
+                            active = screen == target,
                             focusPane = opened.value?.takeIf { it.first == nodeId }?.second,
+                            onPaneOpened = { pane -> if (opened.value == (nodeId to pane)) opened.value = null },
                             onLeave = {
                                 opened.value = null
                                 screen = "nodes"

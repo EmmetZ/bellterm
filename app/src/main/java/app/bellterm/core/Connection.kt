@@ -76,7 +76,6 @@ class Connection(val node: Node) {
     }
 
     sealed interface Event {
-        data class Notification(val title: String, val body: String?, val attention: Boolean, val pane: String?) : Event
         data class Clipboard(val text: String) : Event
         data class Problem(val message: String) : Event
         data object Bell : Event
@@ -108,7 +107,7 @@ class Connection(val node: Node) {
     val isOpen: Boolean get() = !closed && _state.value.let { it is State.Connecting || it is State.Connected }
 
     /** [configJson] is the route document; it holds secrets and is not kept. */
-    fun start(configJson: String) {
+    fun start(configJson: String, onNotification: (AgentNotification) -> Unit) {
         _state.value = State.Connecting
         closed = false
         val session = try {
@@ -118,7 +117,7 @@ class Connection(val node: Node) {
             return
         }
         id = session
-        Thread({ pump(session) }, "bellterm-events").apply { isDaemon = true }.start()
+        Thread({ pump(session, onNotification) }, "bellterm-events").apply { isDaemon = true }.start()
     }
 
     fun fail(reason: String) {
@@ -133,7 +132,7 @@ class Connection(val node: Node) {
         _state.value = State.SetupFailed(outcome.exitStatus, outcome.output)
     }
 
-    private fun pump(session: Long) {
+    private fun pump(session: Long, onNotification: (AgentNotification) -> Unit) {
         while (!closed && id == session) {
             val json = Native.nextEvent(session, 500) ?: continue
             val event = JSONObject(json)
@@ -150,14 +149,7 @@ class Connection(val node: Node) {
                     _state.value = State.Connected(event.optString("server_version"))
                 }
                 "auth_prompt" -> _authPrompt.value = AuthPrompt.parse(event)
-                "notification" -> _events.tryEmit(
-                    Event.Notification(
-                        event.optString("title"),
-                        event.optString("body").takeUnless { event.isNull("body") },
-                        event.optBoolean("attention"),
-                        event.optString("pane").takeUnless { event.isNull("pane") },
-                    ),
-                )
+                "notification" -> onNotification(AgentNotification.parse(event))
                 "clipboard" -> _events.tryEmit(Event.Clipboard(event.optString("text")))
                 "bell" -> _events.tryEmit(Event.Bell)
                 "rejected" -> _events.tryEmit(Event.Problem(event.optString("reason")))

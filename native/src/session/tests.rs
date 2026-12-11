@@ -205,3 +205,43 @@ fn a_question_is_declined_by_the_ui_or_when_no_ui_is_left_to_hear_it() {
         Err(Error::NoPrompt)
     ));
 }
+
+#[test]
+fn one_completion_has_one_named_notification_even_with_terminal_effects() {
+    use herdr_client::protocol::{NotifyKind, SemanticNotification, SemanticNotificationSound};
+    let finished = ServerMessage::SemanticNotification(SemanticNotification {
+        kind: SemanticNotificationKind::Finished,
+        title: "codex finished".into(),
+        body: Some("work · 1".into()),
+        sound: Some(SemanticNotificationSound::Done),
+        agent: Some("codex".into()),
+        workspace_id: Some("w1".into()),
+        tab_id: Some("w1:t1".into()),
+        pane_id: Some("w1:p1".into()),
+        position: None,
+    });
+    let mut messages = vec![finished];
+    for (kind, message) in [
+        (NotifyKind::Sound, "agent done"),
+        (NotifyKind::Toast, "codex finished"),
+        (NotifyKind::SystemToast, "codex finished"),
+    ] {
+        messages.push(ServerMessage::Notify {
+            kind,
+            message: message.into(),
+            body: None,
+        });
+    }
+    let notifications: Vec<_> = messages
+        .into_iter()
+        .filter_map(UiEvent::from_message)
+        .map(json)
+        .collect();
+    assert_eq!(
+        notifications,
+        [json!({
+            "type": "notification", "kind": "Finished", "title": "codex finished",
+            "body": "work · 1", "pane": "w1:p1",
+        })]
+    );
+}

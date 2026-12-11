@@ -3,6 +3,7 @@ package app.bellterm.ui.session
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.view.View
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -49,6 +50,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -81,6 +84,7 @@ import app.bellterm.R
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Machine
+import app.bellterm.core.NotificationRouter
 import app.bellterm.core.Native
 import app.bellterm.core.RenderFrame
 import app.bellterm.data.AuthMethod
@@ -128,6 +132,8 @@ fun SessionScreen(
     connection: Connection,
     scheme: TerminalScheme,
     focusPane: String?,
+    active: Boolean = true,
+    onPaneOpened: (String) -> Unit = {},
     onLeave: () -> Unit,
     /** Opens another node's session, such as a machine from the drawer. */
     onOpen: (Node) -> Unit,
@@ -211,8 +217,11 @@ fun SessionScreen(
     LaunchedEffect(typefaces, terminal) { typefaces?.let { terminal?.setTypefaces(it) } }
     LaunchedEffect(settings.fontSize, terminal) { terminal?.fontSizeSp = settings.fontSize }
     LaunchedEffect(settings.keepScreenOn, terminal) { terminal?.keepScreenOn = settings.keepScreenOn }
-    LaunchedEffect(focusPane, state) {
-        if (focusPane != null && state is Connection.State.Connected) connection.focusPane(focusPane)
+    LaunchedEffect(connection, focusPane, state, active) {
+        if (focusPane != null && state is Connection.State.Connected && active) {
+            connection.focusPane(focusPane)
+            onPaneOpened(focusPane)
+        }
     }
     LaunchedEffect(frame) { terminal?.frame = frame }
     LaunchedEffect(connection) {
@@ -222,9 +231,6 @@ fun SessionScreen(
                     .setPrimaryClip(ClipData.newPlainText("Bellterm", event.text))
                 is Connection.Event.Bell -> if (vibrateOnBell) terminal?.performHapticFeedback(BellHaptic)
                 is Connection.Event.Problem -> launch { snackbar.showSnackbar(event.message) }
-                is Connection.Event.Notification -> notifications.enqueue(event, this, context.getString(R.string.show)) {
-                    event.pane?.let(connection::focusPane)
-                }
             }
         }
     }
@@ -237,6 +243,25 @@ fun SessionScreen(
     val tabs = workspace?.let { view?.tabsOf(it.id) }.orEmpty()
     val tab = view?.tab
     val focusedPane = frame?.panes?.firstOrNull { it.focused }?.id ?: view?.focusedPane
+
+    val window = LocalView.current
+    val viewedPane by rememberUpdatedState(focusedPane.takeUnless { drawerVisible || menu || prompt != null })
+    if (active) {
+        DisposableEffect(connection, window, notifications) {
+            val screen = NotificationRouter.Screen(
+                node.id,
+                hasWindowFocus = { window.hasWindowFocus() && window.windowVisibility == View.VISIBLE },
+                focusedPane = { viewedPane },
+                show = { event ->
+                    notifications.enqueue(event, scope, context.getString(R.string.show)) {
+                        event.pane?.let(connection::focusPane)
+                    }
+                },
+            )
+            app.notifications.screen = screen
+            onDispose { if (app.notifications.screen === screen) app.notifications.screen = null }
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawer,
