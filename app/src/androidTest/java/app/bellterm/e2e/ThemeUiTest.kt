@@ -128,18 +128,22 @@ class ThemeUiTest {
     }
 
     @Test
-    fun terminalUsesSelectedBackgroundAndTheFrameCursorColour() {
+    fun terminalUsesTheSelectedBackgroundAndCursorColours() {
         compose.runOnUiThread {
             val terminal = TerminalView(compose.activity)
             terminal.layout(0, 0, 20, 20)
             for (dark in listOf(false, true)) {
-                val scheme = TerminalSchemes.forNode(
-                    Settings(terminalThemeMode = ThemeMode.System, lightScheme = "github-light", darkScheme = "nord"),
+                val scheme = TerminalSchemes.forSettings(
+                    Settings(
+                        themeMode = if (dark) ThemeMode.Light else ThemeMode.Dark,
+                        terminalThemeMode = ThemeMode.System,
+                        lightScheme = "github-light",
+                        darkScheme = "nord",
+                    ),
                     systemDark = dark,
-                    nodeColor = 1,
                 )
                 val background = (0xff000000 or scheme.background).toInt()
-                val expectedCursor = 0xffe5674f.toInt()
+                val expectedCursor = (if (dark) 0xffd8dee9 else 0xff0969da).toInt()
                 terminal.frame = null
                 terminal.emptyBackground = background
                 val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)

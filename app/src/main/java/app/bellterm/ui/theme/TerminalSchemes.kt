@@ -1,6 +1,5 @@
 package app.bellterm.ui.theme
 
-import androidx.compose.ui.graphics.toArgb
 import app.bellterm.data.Settings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,10 +35,6 @@ object TerminalSchemes {
         val dark = settings.terminalThemeMode.isDark(systemDark)
         return byId(if (dark) settings.darkScheme else settings.lightScheme, dark)
     }
-
-    /** Preserve the node's cursor label without changing the selected palette. */
-    internal fun forNode(settings: Settings, systemDark: Boolean, nodeColor: Int): TerminalScheme =
-        forSettings(settings, systemDark).copy(cursor = NodeColors.of(nodeColor).toArgb().toLong() and 0xffffff)
 
     val all: List<TerminalScheme> = listOf(
         // keep-sorted start

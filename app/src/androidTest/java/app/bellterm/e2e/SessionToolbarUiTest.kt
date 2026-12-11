@@ -3,10 +3,16 @@ package app.bellterm.e2e
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,20 +44,55 @@ import app.bellterm.core.Connection
 import app.bellterm.core.Tab
 import app.bellterm.data.Node
 import app.bellterm.data.ThemeMode
+import app.bellterm.ui.glass.AppSnackbarHost
 import app.bellterm.ui.glass.ToolbarAction
+import app.bellterm.ui.session.AgentStatusDot
 import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
+import app.bellterm.ui.theme.TerminalChromeTheme
 import app.bellterm.ui.theme.TerminalSchemes
 import app.bellterm.ui.theme.terminalChromeColorScheme
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class SessionToolbarUiTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun statusDotsAndNotificationUseTheSessionColours() {
+        val scheme = TerminalSchemes.byId("bellterm-dark", dark = true)
+        val colors = terminalChromeColorScheme(scheme)
+        val snackbar = SnackbarHostState()
+        compose.setContent {
+            TerminalChromeTheme(scheme) {
+                Column(Modifier.width(300.dp).background(colors.surface)) {
+                    Row {
+                        for (status in AgentStatus.entries) {
+                            AgentStatusDot(status, colors.surface, Modifier.size(16.dp).testTag(status.name))
+                        }
+                    }
+                    AppSnackbarHost(snackbar, Modifier.testTag("notification"))
+                }
+                LaunchedEffect(snackbar) {
+                    snackbar.showSnackbar("Background task completed", actionLabel = "Show", duration = SnackbarDuration.Indefinite)
+                }
+            }
+        }
+        val idle = compose.onNodeWithTag("Idle").captureToImage().toPixelMap()
+        assertEquals(colors.surface.toArgb(), idle[idle.width / 2, idle.height / 2].toArgb())
+        assertTrue((0 until idle.width / 2).any { idle[it, idle.height / 2].toArgb() == 0xffa6da95.toInt() })
+        for ((status, expected) in mapOf("Working" to 0xffeed49f, "Blocked" to 0xffed8796, "Done" to 0xff8bd5ca)) {
+            val dot = compose.onNodeWithTag(status).captureToImage().toPixelMap()
+            assertEquals(status, expected.toInt(), dot[dot.width / 2, dot.height / 2].toArgb())
+        }
+        val notification = compose.onNodeWithTag("notification").captureToImage().toPixelMap()
+        assertEquals(colors.surfaceContainerHighest.toArgb(), notification[notification.width / 20, notification.height / 2].toArgb())
+    }
 
     @Test
     fun compactToolbarKeepsTabsAndActionsUsableOnANarrowScreen() {

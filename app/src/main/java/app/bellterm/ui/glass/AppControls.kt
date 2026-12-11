@@ -219,12 +219,12 @@ fun AppSnackbarHost(
                         }
                     },
                 shape = RoundedCornerShape(14.dp),
-                containerColor = scheme.inverseSurface,
-                contentColor = scheme.inverseOnSurface,
+                containerColor = scheme.surfaceContainerHighest,
+                contentColor = scheme.onSurface,
                 action = data.visuals.actionLabel?.let { label ->
                     {
                         TextButton(onClick = { if (state.currentSnackbarData === data) data.performAction() }, modifier = Modifier.widthIn(max = 96.dp)) {
-                            Text(label, color = scheme.inversePrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },

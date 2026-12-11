@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -34,12 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,14 +122,16 @@ fun SessionDrawer(
             }
             item { SectionLabel(stringResource(R.string.workspaces)) }
             items(view?.workspaces.orEmpty(), key = { "w" + it.id }) { workspace ->
+                val status = workspace.status.label()
                 DrawerRow(
                     selected = workspace.focused,
                     onClick = { onWorkspace(workspace) },
-                    leading = { StatusDot(workspace.status) },
+                    leading = { background -> DrawerStatusDot(workspace.status, background) },
                     title = workspace.label,
                     detail = workspaceDetail(workspace),
                     badge = workspace.number.toString(),
-                    modifier = Modifier.testTag("workspace:${workspace.label}"),
+                    modifier = Modifier.testTag("workspace:${workspace.label}")
+                        .semantics { status?.let { stateDescription = it } },
                     menu = { close ->
                         AppMenuItem(stringResource(R.string.rename_workspace), Icons.Default.Edit, onClick = { close(); onRenameWorkspace(workspace) })
                         AppMenuItem(
@@ -157,9 +160,9 @@ fun SessionDrawer(
                     DrawerRow(
                         selected = agent.focused,
                         onClick = { onAgent(agent) },
-                        leading = { StatusDot(agent.status) },
+                        leading = { background -> DrawerStatusDot(agent.status, background) },
                         title = agent.displayName,
-                        detail = listOfNotNull(statusLabel(agent.status), workspace?.label, agent.title).joinToString(" · "),
+                        detail = listOfNotNull(agent.status.label(), workspace?.label, agent.title).joinToString(" · "),
                         detailLines = 2,
                     )
                 }
@@ -196,7 +199,7 @@ data class MachineRow(
 private fun DrawerRow(
     selected: Boolean,
     onClick: () -> Unit,
-    leading: @Composable () -> Unit,
+    leading: @Composable (background: Color) -> Unit,
     title: String,
     detail: String?,
     detailLines: Int = 1,
@@ -232,7 +235,7 @@ private fun DrawerRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            leading()
+            leading(fill.compositeOver(colors.surfaceContainerHigh))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
@@ -273,15 +276,6 @@ private fun workspaceDetail(workspace: Workspace): String? {
 }
 
 @Composable
-private fun statusLabel(status: AgentStatus): String? = when (status) {
-    AgentStatus.Working -> stringResource(R.string.status_working)
-    AgentStatus.Blocked -> stringResource(R.string.status_blocked)
-    AgentStatus.Done -> stringResource(R.string.status_done)
-    AgentStatus.Idle -> stringResource(R.string.status_idle)
-    AgentStatus.Unknown -> null
-}
-
-@Composable
 private fun SectionLabel(text: String) {
     Text(
         text,
@@ -292,10 +286,8 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun StatusDot(status: AgentStatus) {
+private fun DrawerStatusDot(status: AgentStatus, background: Color) {
     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-        if (status != AgentStatus.Unknown) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(status.color()))
-        }
+        AgentStatusDot(status, background, Modifier.size(10.dp))
     }
 }

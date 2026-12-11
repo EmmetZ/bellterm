@@ -11,7 +11,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -104,15 +103,9 @@ private val BelltermTypography = Typography().let { base ->
     )
 }
 
-private data class StatusColors(val success: Color, val warning: Color)
-
-private val LightStatusColors = StatusColors(Color(0xFF28543B), Color(0xFF785419))
-private val DarkStatusColors = StatusColors(Color(0xFFB1DBBF), Color(0xFFF1C475))
-private val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }
-
 @Composable
 fun BelltermTheme(dark: Boolean, content: @Composable () -> Unit) {
-    ThemedContent(dark, belltermColorScheme(dark), content)
+    ThemedContent(belltermColorScheme(dark), content)
 }
 
 fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppScheme
@@ -121,7 +114,7 @@ fun belltermColorScheme(dark: Boolean) = if (dark) DarkAppScheme else LightAppSc
 @Composable
 internal fun TerminalChromeTheme(scheme: TerminalScheme, content: @Composable () -> Unit) {
     val colors = remember(scheme) { terminalChromeColorScheme(scheme) }
-    ThemedContent(scheme.dark, colors, content)
+    ThemedContent(colors, content)
 }
 
 internal fun terminalChromeColorScheme(scheme: TerminalScheme): ColorScheme {
@@ -177,33 +170,38 @@ private fun Color.readableOn(background: Color): Color {
 }
 
 @Composable
-private fun ThemedContent(dark: Boolean, colors: ColorScheme, content: @Composable () -> Unit) {
+private fun ThemedContent(colors: ColorScheme, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, shapes = BelltermShapes, typography = BelltermTypography) {
         CompositionLocalProvider(
             LocalContentColor provides colors.onSurface,
-            LocalStatusColors provides if (dark) DarkStatusColors else LightStatusColors,
             content = content,
         )
     }
 }
 
 @Composable
-internal fun AgentStatus.color(): Color = when (this) {
-    AgentStatus.Working -> MaterialTheme.colorScheme.primary
-    AgentStatus.Blocked -> LocalStatusColors.current.warning
-    AgentStatus.Done -> LocalStatusColors.current.success
-    AgentStatus.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
-    AgentStatus.Unknown -> Color.Transparent
+internal fun AgentStatus.color(): Color = colorOn(MaterialTheme.colorScheme.surfaceContainerHigh)
+
+/** Herdr's status colours from its custom theme, adjusted only when contrast requires it. */
+internal fun AgentStatus.colorOn(background: Color): Color {
+    val color = when (this) {
+        AgentStatus.Working -> Color(0xFFEED49F)
+        AgentStatus.Blocked -> Color(0xFFED8796)
+        AgentStatus.Done -> Color(0xFF8BD5CA)
+        AgentStatus.Idle -> Color(0xFFA6DA95)
+        AgentStatus.Unknown -> return Color.Transparent
+    }
+    return color.readableOn(background)
 }
 
 @Composable
 internal fun Connection.State.color(): Color = when (this) {
     is Connection.State.Connected -> AgentStatus.Done.color()
-    is Connection.State.Connecting, is Connection.State.SettingUp -> AgentStatus.Working.color()
+    is Connection.State.Connecting, is Connection.State.SettingUp -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.error
 }
 
-/** Colour labels a node can wear, used for its avatar and terminal cursor. */
+/** Colour labels used for node avatars and route badges. */
 object NodeColors {
     val all = listOf(
         Color(0xFF2F9E9A), Color(0xFFE5674F), Color(0xFFD9467A), Color(0xFF8E5BD9),

@@ -1,0 +1,1 @@
+Use Herdr status colours in the session, with a hollow ring for idle and a filled teal dot for completed. Tone down in-app notifications and use the selected terminal scheme's cursor colour.

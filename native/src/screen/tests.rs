@@ -145,32 +145,19 @@ fn styles_resolve_through_the_theme_palette() {
 }
 
 #[test]
-fn the_terminal_scheme_keeps_its_background_foreground_and_node_cursor() {
-    let node_cursor = RgbColor {
-        r: 0xe5,
-        g: 0x67,
-        b: 0x4f,
-    };
-    let dark = Theme {
-        cursor: node_cursor,
-        ..Theme::DARK
-    };
-    let light = Theme {
-        cursor: node_cursor,
-        ..Theme::LIGHT
-    };
-    let mut screen = Screen::new(dark).unwrap();
+fn changing_the_terminal_scheme_updates_background_foreground_and_cursor() {
+    let mut screen = Screen::new(Theme::DARK).unwrap();
     let surface = surface(frame(&["a"]));
     let assert_colours = |screen: &mut Screen, theme: Theme| {
         let shown = screen.show(&surface).unwrap();
         assert_eq!(shown.foreground, argb(theme.foreground));
         assert_eq!(shown.background, argb(theme.background));
-        assert_eq!(shown.cursor_color, argb(node_cursor));
+        assert_eq!(shown.cursor_color, argb(theme.cursor));
         assert_eq!(screen.theme(), theme);
     };
-    assert_colours(&mut screen, dark);
-    screen.set_theme(light).unwrap();
-    assert_colours(&mut screen, light);
+    assert_colours(&mut screen, Theme::DARK);
+    screen.set_theme(Theme::LIGHT).unwrap();
+    assert_colours(&mut screen, Theme::LIGHT);
 }
 
 #[test]

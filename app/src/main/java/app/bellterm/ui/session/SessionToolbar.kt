@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -47,11 +48,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.bellterm.R
-import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Tab
 import app.bellterm.ui.glass.GlassMenu
@@ -162,6 +163,7 @@ private fun TabStrip(
         ) {
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
                 val chosen = t.id == selectedId
+                val status = t.status.label()
                 val fill by animateColorAsState(if (chosen) colors.primaryContainer else Color.Transparent, label = "tab")
                 val text by animateColorAsState(if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant, label = "tabText")
                 var menu by remember { mutableStateOf(false) }
@@ -169,7 +171,10 @@ private fun TabStrip(
                     Modifier.height(40.dp)
                         .widthIn(min = minOf(48.dp, tabWidth), max = tabWidth)
                         .clip(RoundedCornerShape(8.dp))
-                        .semantics { this.selected = chosen }
+                        .semantics {
+                            this.selected = chosen
+                            status?.let { stateDescription = it }
+                        }
                         .combinedClickable(
                             role = Role.Tab,
                             onClick = { onTab(t.id) },
@@ -190,9 +195,7 @@ private fun TabStrip(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     ) {
-                        if (t.status != AgentStatus.Unknown) {
-                            Box(Modifier.size(5.dp).clip(CircleShape).background(t.status.color()))
-                        }
+                        AgentStatusDot(t.status, fill.compositeOver(colors.surface), Modifier.size(8.dp))
                         Text(
                             t.label,
                             color = text,

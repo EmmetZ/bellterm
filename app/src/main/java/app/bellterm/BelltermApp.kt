@@ -85,17 +85,17 @@ class BelltermApp : Application() {
         scope.launch(Dispatchers.IO) { keychain.ensureDevice(getString(R.string.device_key_name)) }
     }
 
-    private fun terminalScheme(node: Node) =
-        TerminalSchemes.forNode(
+    private fun terminalScheme() =
+        TerminalSchemes.forSettings(
             settings.settings.value,
             resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
-            node.color,
         )
 
     private fun refreshTerminalThemes() {
-        _connections.value.values.forEach { connection ->
-            connection.setTheme(terminalScheme(connection.node).toJson().toString())
-        }
+        val connections = _connections.value
+        if (connections.isEmpty()) return
+        val theme = terminalScheme().toJson().toString()
+        connections.values.forEach { it.setTheme(theme) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -119,7 +119,7 @@ class BelltermApp : Application() {
         _connections.value = _connections.value + (node.id to connection)
         nodes.touch(node)
         scope.launch(Dispatchers.IO) {
-            val initialTheme = terminalScheme(node)
+            val initialTheme = terminalScheme()
             val document = routeDocument(node, passwords, remember, initialTheme).getOrElse {
                 connection.fail(it.message.orEmpty())
                 return@launch
@@ -127,7 +127,7 @@ class BelltermApp : Application() {
             connection.start(document)
             // Settings can change while the route is loading and the connection has no native ID yet.
             withContext(Dispatchers.Main) {
-                val currentTheme = terminalScheme(node)
+                val currentTheme = terminalScheme()
                 if (currentTheme != initialTheme) connection.setTheme(currentTheme.toJson().toString())
             }
         }
@@ -140,7 +140,7 @@ class BelltermApp : Application() {
         node: Node,
         passwords: Map<String, String>,
         remember: Boolean,
-        scheme: TerminalScheme = terminalScheme(node),
+        scheme: TerminalScheme = terminalScheme(),
     ): Result<String> {
         val route = nodes.route(node).getOrElse {
             return Result.failure(IllegalStateException(routeMessage((it as? RouteException)?.problem)))
