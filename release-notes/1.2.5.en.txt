@@ -1,0 +1,2 @@
+Bellterm pauses screen updates for hidden terminals when you switch hosts, return to the node list or leave the app. SSH connections and agent notifications stay active, with fewer wakeups on idle connections.
+Reconnecting after editing a node or jump host now uses the updated settings. Cancelling a connection or deleting a relay host releases the affected connections.
