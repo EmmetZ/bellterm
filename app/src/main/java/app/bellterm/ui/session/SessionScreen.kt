@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.View
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -66,6 +67,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.motionEventSpy
@@ -253,12 +255,21 @@ fun SessionScreen(
         }
     }
 
+    val hostPickerProgress = remember(node.id) { Animatable(0f) }
+    val pickerScrim = Color.Black.copy(alpha = if (scheme.dark) 0.18f else 0.09f)
     ModalNavigationDrawer(
+        // Cover the entire edge-to-edge window, including the areas behind both system bars.
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val fraction = hostPickerProgress.value
+            if (fraction > 0f) drawRect(pickerScrim, alpha = fraction)
+        },
         drawerState = drawer,
         gesturesEnabled = true,
         scrimColor = colors.scrim.copy(alpha = 0.4f),
         drawerContent = {
             SessionDrawer(
+                hostPickerProgress = hostPickerProgress,
                 modifier = Modifier.onSizeChanged { drawerWidth = it.width },
                 node = displayedNode,
                 view = view,

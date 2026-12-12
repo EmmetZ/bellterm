@@ -132,8 +132,10 @@ class MainActivity : ComponentActivity() {
         } else {
             belltermColorScheme(appDark).background.toArgb()
         }
-        DisposableEffect(barsDark, windowBackground) {
+        DisposableEffect(barsDark, windowBackground, session) {
             applyWindowTheme(barsDark, windowBackground)
+            // The terminal paints its own navigation background, including the drawer scrim.
+            window.isNavigationBarContrastEnforced = !session
             onDispose {}
         }
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}

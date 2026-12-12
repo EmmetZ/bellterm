@@ -1,0 +1,1 @@
+The host menu now opens and closes smoothly from the bottom of the host card. The status bar, navigation bar and drawer dim together while workspaces and agents stay in place.

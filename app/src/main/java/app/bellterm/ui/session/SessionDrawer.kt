@@ -1,6 +1,8 @@
 package app.bellterm.ui.session
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +79,7 @@ fun SessionDrawer(
     machines: List<Machine>,
     onMachine: (Machine) -> Unit,
     modifier: Modifier = Modifier,
+    hostPickerProgress: Animatable<Float, AnimationVector1D> = remember(node.id) { Animatable(0f) },
 ) {
     ModalDrawerSheet(
         drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
@@ -84,7 +87,7 @@ fun SessionDrawer(
         drawerTonalElevation = 0.dp,
         modifier = modifier.testTag("session:drawer_sheet"),
     ) {
-        HostPicker(node, state, hosts, onHost, machines, onMachine)
+        HostPicker(node, state, hosts, onHost, machines, onMachine, hostPickerProgress)
         LazyColumn(Modifier.padding(horizontal = 12.dp)) {
             item { SectionLabel(stringResource(R.string.workspaces), view?.workspaces?.size) }
             items(view?.workspaces.orEmpty(), key = { "w" + it.id }) { workspace ->

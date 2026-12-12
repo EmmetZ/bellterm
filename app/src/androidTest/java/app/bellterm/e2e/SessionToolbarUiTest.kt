@@ -1,6 +1,7 @@
 package app.bellterm.e2e
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -170,6 +171,7 @@ class SessionToolbarUiTest {
 
     @Test
     fun floatingHostPickerKeepsWorkspaceAndAgentPositions() {
+        val progress = Animatable(0f)
         val current = Node(name = "Dev Studio", address = "studio.local", user = "dev", session = "work", detectedIcon = HostIcon.Arch)
         val hosts = listOf(
             current,
@@ -190,6 +192,7 @@ class SessionToolbarUiTest {
         compose.setContent {
             TerminalChromeTheme(TerminalSchemes.byId("bellterm-dark", dark = true)) {
                 SessionDrawer(
+                    hostPickerProgress = progress,
                     node = current, view = view, state = Connection.State.Connected("test"),
                     onWorkspace = {}, onAgent = {}, onNewWorkspace = {}, onRenameWorkspace = {}, onCloseWorkspace = {},
                     hosts = hosts, onHost = {}, machines = listOf(Machine("ML Lab", "dev@gpu.local", "default")), onMachine = {},
@@ -205,13 +208,33 @@ class SessionToolbarUiTest {
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
         val before = positions()
         device.takeScreenshot(File(folder, "host-card.png"))
-        compose.onNodeWithTag("session:host_picker").performClick()
+        fun checkTransition(trigger: () -> Unit) {
+            compose.mainClock.autoAdvance = false
+            try {
+                trigger()
+                // The popup is a separate window and may attach a few frames later.
+                repeat(24) {
+                    compose.mainClock.advanceTimeByFrame()
+                    compose.waitForIdle()
+                    if (progress.value > 0f && progress.value < 1f) {
+                        assertEquals(before, positions())
+                        return
+                    }
+                }
+                error("No intermediate host picker frame")
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+        }
+        checkTransition { compose.onNodeWithTag("session:host_picker").performClick() }
         compose.onNodeWithTag("machine:Dev Studio").assertIsSelected()
+        assertEquals(1f, progress.value)
         compose.onNodeWithTag("machine:Home Box").assertIsDisplayed()
         assertEquals(before, positions())
         device.takeScreenshot(File(folder, "host-picker.png"))
-        device.pressBack()
+        checkTransition { device.pressBack() }
         compose.onNodeWithTag("session:host_list").assertDoesNotExist()
+        assertEquals(0f, progress.value)
         assertEquals(before, positions())
     }
 
