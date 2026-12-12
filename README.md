@@ -28,6 +28,11 @@ loader only supports from Android 10.
 - **Switching hosts.** Tap the host card at the top of the session drawer
   to open a floating list. Workspaces and agents stay in place. The drawer
   stays open when you choose another host.
+- **Background sessions.** When you switch hosts, return to the node list
+  or put Bellterm in the background, it asks Herdr to pause screen updates
+  for hidden terminals and skips drawing any frames still in transit. SSH
+  connections and agent notifications stay active. Opening a terminal again
+  resumes its screen updates.
 - **Editing a connected node.** Changing its name, group, colour or icon
   keeps the connection open. If an edit changes an active connection,
   Bellterm lists the affected nodes before saving, including any reached

@@ -54,12 +54,14 @@ class TerminalView(context: Context) : View(context) {
     /** Paint the selected scheme even before the first native frame arrives. */
     var emptyBackground: Int = 0xff14161b.toInt()
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }
 
     var frame: RenderFrame? = null
         set(value) {
+            if (field === value) return
             field = value
             invalidate()
         }

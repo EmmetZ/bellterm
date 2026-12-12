@@ -17,6 +17,7 @@
     <string name="reconnect">Reconnect</string>
     <string name="could_not_connect">Could not connect</string>
     <string name="request_failed">Request failed</string>
+    <string name="surface_resume_delayed">Terminal updates are delayed. Retrying…</string>
     <string name="method_failed">%1$s failed</string>
     <string name="incompatible_daemon_title">Update Herdr on the host</string>
     <string name="incompatible_daemon_text">Herdr on this host is %1$s; Bellterm needs %2$s or later.\n\nUpdate Herdr runs herdr update --handoff on the host, which hands running sessions to the new version. Or run it there yourself, then tap Reconnect.</string>

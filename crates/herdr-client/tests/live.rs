@@ -279,6 +279,44 @@ impl Session {
 
 #[test]
 #[ignore = "requires explicit HERDR_TEST_BINARY; spawns an isolated live daemon"]
+fn bellterm_resuming_a_hidden_terminal_delivers_its_current_size() {
+    let daemon = Daemon::start();
+    let mut session = Session::open(&daemon);
+    let boot = session.snapshot.as_ref().unwrap().boot_id.clone();
+    let handle = session.client.handle.clone();
+    let pause = handle.set_surface_active(&boot, false).unwrap();
+    assert_eq!(session.response(pause)["active"], false);
+    handle
+        .resize(
+            &boot,
+            ConnectOptions {
+                surface_size: ClientSurfaceSize { cols: 93, rows: 31 },
+                ..ConnectOptions::default()
+            },
+        )
+        .unwrap();
+    let resume = handle.set_surface_active(&boot, true).unwrap();
+    let mut confirmed = false;
+    let mut resized = false;
+    session.until("resumed surface and acknowledgement", |event| {
+        match event {
+            ClientEvent::Response {
+                request_id,
+                response,
+            } if *request_id == resume => {
+                assert_eq!(response["result"]["active"], true, "{response}");
+                confirmed = true;
+            }
+            ClientEvent::Surface(s) => resized = s.frame.width == 93 && s.frame.height == 31,
+            _ => {}
+        }
+        confirmed && resized
+    });
+    session.detach();
+}
+
+#[test]
+#[ignore = "requires explicit HERDR_TEST_BINARY; spawns an isolated live daemon"]
 fn stable_endpoint_live() {
     let mut daemon = Daemon::start();
     let mut session = Session::open(&daemon);

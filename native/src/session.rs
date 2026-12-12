@@ -13,7 +13,7 @@ use crate::{
     theme::Theme,
     view::ShellView,
 };
-use crossbeam_channel::{Receiver, Sender, bounded, never, select};
+use crossbeam_channel::{Receiver, Sender, after, bounded, never, select};
 use herdr_client::{
     ClientEvent, ClientHandle, ConnectOptions, ConnectTarget, MIN_HERDR_VERSION, Method, Transport,
     VersionMismatch,
@@ -31,7 +31,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
 
@@ -63,6 +63,7 @@ pub enum UiEvent {
     Rejected {
         reason: String,
     },
+    SurfaceResumeDelayed,
     Notification {
         title: String,
         body: Option<String>,
@@ -191,6 +192,7 @@ impl UiEvent {
                 json!({"type": "response", "request_id": request_id, "response": response})
             }
             Self::Rejected { reason } => json!({"type": "rejected", "reason": reason}),
+            Self::SurfaceResumeDelayed => json!({"type": "surface_resume_delayed"}),
             Self::Notification {
                 title,
                 body,
@@ -245,6 +247,8 @@ struct Targets {
 #[derive(Debug)]
 struct Shared {
     events: Sender<UiEvent>,
+    /// The latest Android visibility, even if the control queue is already full.
+    visible: AtomicBool,
     frame: Mutex<Option<Arc<RenderFrame>>>,
     frame_fresh: AtomicBool,
     view: Mutex<Option<String>>,
@@ -278,6 +282,7 @@ impl Shared {
     fn new(events: Sender<UiEvent>) -> Self {
         Self {
             events,
+            visible: AtomicBool::new(true),
             frame: Mutex::default(),
             frame_fresh: AtomicBool::default(),
             view: Mutex::default(),
@@ -334,6 +339,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 enum Control {
     Theme(Theme),
+    Visibility,
 }
 
 pub struct Session {
@@ -353,6 +359,7 @@ impl std::fmt::Debug for Control {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Theme(theme) => write!(f, "Theme(dark: {})", theme.dark),
+            Self::Visibility => f.write_str("Visibility"),
         }
     }
 }
@@ -392,6 +399,15 @@ impl Session {
                 }
             },
         )?;
+        Self::from_client(client, shared, events, theme)
+    }
+
+    fn from_client(
+        client: herdr_client::Client,
+        shared: Arc<Shared>,
+        events: Receiver<UiEvent>,
+        theme: Theme,
+    ) -> Result<Self> {
         let (control, control_rx) = bounded(4);
         let screen_shared = shared.clone();
         let handle = client.handle.clone();
@@ -403,6 +419,8 @@ impl Session {
                     handle,
                     theme,
                     surface: None,
+                    dirty: false,
+                    interest: SurfaceInterest::new(),
                     theme_sent: false,
                     methods: Vec::new(),
                 }
@@ -499,6 +517,14 @@ impl Session {
         let _ = self.control.try_send(Control::Theme(theme));
     }
 
+    /// Only the screen stream is optional. Snapshots, prompts and agent events stay live.
+    pub fn set_surface_active(&self, active: bool) {
+        if self.shared.visible.swap(active, Ordering::AcqRel) != active {
+            // Any queued control wakes the pump, which reads the latest value.
+            let _ = self.control.try_send(Control::Visibility);
+        }
+    }
+
     /// Invoke an endpoint method by its wire name; returns the request ID
     /// its response will carry.
     pub fn request(&self, method: &str, params: Value) -> Result<String> {
@@ -527,6 +553,10 @@ impl Session {
 
     pub fn disconnect(&self) {
         self.handle.disconnect();
+        // Wake a reader blocked in next_event without waiting for the network worker.
+        let _ = self.shared.events.try_send(UiEvent::Disconnected {
+            reason: String::new(),
+        });
     }
 }
 
@@ -586,12 +616,93 @@ pub fn parse_method(name: &str) -> Result<Method> {
         .ok_or_else(|| Error::UnknownMethod(name.to_owned()))
 }
 
+/// The remote handshake requires surface interest and starts with the surface active.
+/// Only one request may be outstanding. A quick hide/show must follow a late pause
+/// acknowledgement with a resume, even if no more frames or snapshots arrive.
+struct SurfaceInterest {
+    confirmed: bool,
+    pending: Option<(String, bool)>,
+    retry: Option<Receiver<Instant>>,
+    failures: u8,
+}
+
+impl SurfaceInterest {
+    fn new() -> Self {
+        Self {
+            confirmed: true,
+            pending: None,
+            retry: None,
+            failures: 0,
+        }
+    }
+
+    fn sync(&mut self, visible: bool, shared: &Shared, handle: &ClientHandle) {
+        if self.pending.is_some() {
+            return;
+        }
+        if self.confirmed == visible {
+            if self.failures != 0 {
+                self.retry = None;
+                self.failures = 0;
+            }
+            return;
+        }
+        if self.retry.is_some() {
+            return;
+        }
+        let Some(boot) = lock(&shared.boot).clone() else {
+            return;
+        };
+        match handle.set_surface_active(&boot, visible) {
+            Ok(id) => self.pending = Some((id, visible)),
+            Err(herdr_client::Error::Full) => self.failed(visible, shared),
+            Err(error) => tracing::debug!(%error, "surface request not queued"),
+        }
+    }
+
+    fn failed(&mut self, requested: bool, shared: &Shared) {
+        self.failures = self.failures.saturating_add(1);
+        if self.failures == 3 {
+            if !requested {
+                // Stop waking a hidden session until visibility changes. Local rendering stays off.
+                self.retry = Some(never());
+                return;
+            }
+            if shared.visible.load(Ordering::Acquire) {
+                shared.emit(UiEvent::SurfaceResumeDelayed);
+            }
+        }
+        // Don't leave a visible terminal permanently suspended after a transient refusal.
+        let seconds = 1 << (self.failures - 1).min(4);
+        self.retry = Some(after(Duration::from_secs(seconds)));
+    }
+
+    /// Consume only our own response. Leave ordinary API results for the UI.
+    fn complete(&mut self, id: &str, response: Option<&Value>, shared: &Shared) -> bool {
+        let Some((_, requested)) = self.pending.take_if(|(pending, _)| pending == id) else {
+            return false;
+        };
+        if response.is_some_and(|reply| {
+            reply["error"].is_null() && reply["result"]["active"].as_bool() == Some(requested)
+        }) {
+            self.confirmed = requested;
+            self.failures = 0;
+        } else {
+            tracing::warn!(requested, "surface request rejected");
+            self.failed(requested, shared);
+        }
+        true
+    }
+}
+
 /// The screen thread's state: everything libghostty touches stays here.
 struct Pump {
     shared: Arc<Shared>,
     handle: ClientHandle,
     theme: Theme,
     surface: Option<Arc<PaneSurfaceFrame>>,
+    dirty: bool,
+    interest: SurfaceInterest,
     theme_sent: bool,
     /// The UI methods the daemon advertised when it welcomed this client.
     methods: Vec<&'static str>,
@@ -609,17 +720,30 @@ impl Pump {
                 return;
             }
         };
+        let no_retry = never();
         loop {
             select! {
                 recv(events) -> event => match event {
-                    Ok(event) => self.event(&mut screen, event),
+                    Ok(event) => self.event(event),
                     Err(_) => break,
                 },
+                recv(self.interest.retry.as_ref().unwrap_or(&no_retry)) -> _ => self.interest.retry = None,
                 recv(control) -> message => match message {
                     Ok(Control::Theme(theme)) => self.theme(&mut screen, theme),
+                    Ok(Control::Visibility) => {},
                     // The session is gone; keep draining until the worker stops.
                     Err(_) => control = never(),
                 },
+            }
+            let visible = self.shared.visible.load(Ordering::Acquire);
+            self.interest.sync(visible, &self.shared, &self.handle);
+            // While hidden retain just the latest surface, including in-flight updates.
+            if visible
+                && self.dirty
+                && let Some(surface) = self.surface.clone()
+            {
+                self.show(&mut screen, &surface);
+                self.dirty = false;
             }
         }
     }
@@ -634,9 +758,7 @@ impl Pump {
         }
         self.theme_sent = false;
         self.send_theme();
-        if let Some(surface) = self.surface.clone() {
-            self.show(screen, &surface);
-        }
+        self.dirty = true;
     }
 
     fn send_theme(&mut self) {
@@ -674,7 +796,7 @@ impl Pump {
         }
     }
 
-    fn event(&mut self, screen: &mut Screen, event: ClientEvent) {
+    fn event(&mut self, event: ClientEvent) {
         match event {
             ClientEvent::Connected(welcome) => {
                 self.methods = supported_methods(&welcome.methods);
@@ -702,20 +824,31 @@ impl Pump {
                 }
             }
             ClientEvent::Surface(surface) => {
-                self.show(screen, &surface);
                 self.surface = Some(surface);
+                self.dirty = true;
             }
             ClientEvent::SurfaceImages(_) => {}
             ClientEvent::Response {
                 request_id,
                 response,
-            } => self.shared.emit(UiEvent::Response {
-                request_id,
-                response,
-            }),
-            ClientEvent::CommandRejected { reason, .. } => self.shared.emit(UiEvent::Rejected {
-                reason: reason.to_string(),
-            }),
+            } => {
+                if !self
+                    .interest
+                    .complete(&request_id, Some(&response), &self.shared)
+                {
+                    self.shared.emit(UiEvent::Response {
+                        request_id,
+                        response,
+                    });
+                }
+            }
+            ClientEvent::CommandRejected { request_id, reason } => {
+                if !request_id.is_some_and(|id| self.interest.complete(&id, None, &self.shared)) {
+                    self.shared.emit(UiEvent::Rejected {
+                        reason: reason.to_string(),
+                    });
+                }
+            }
             ClientEvent::Message(message) => {
                 if let Some(event) = UiEvent::from_message(message) {
                     self.shared.emit(event);

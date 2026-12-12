@@ -79,6 +79,9 @@ object Native {
 
     external fun setTheme(id: Long, themeJson: String)
 
+    /** Pause or resume terminal pictures without dropping SSH or agent notifications. */
+    external fun setSurfaceActive(id: Long, active: Boolean)
+
     external fun selectionText(id: Long, startColumn: Int, startRow: Int, endColumn: Int, endRow: Int): String
 
     external fun disconnect(id: Long)

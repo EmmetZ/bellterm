@@ -9,16 +9,18 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.io.IOException
 
-/** The three operations that own and drain a native session. */
+/** Lifecycle and event operations on a native session. */
 internal interface Sessions {
     fun connect(configJson: String): Long
     fun nextEvent(id: Long, timeoutMs: Int): String?
+    fun setSurfaceActive(id: Long, active: Boolean)
     fun disconnect(id: Long)
 }
 
 private object NativeSessions : Sessions {
     override fun connect(configJson: String) = Native.connect(configJson)
     override fun nextEvent(id: Long, timeoutMs: Int) = Native.nextEvent(id, timeoutMs)
+    override fun setSurfaceActive(id: Long, active: Boolean) = Native.setSurfaceActive(id, active)
     override fun disconnect(id: Long) = Native.disconnect(id)
 }
 
@@ -97,6 +99,7 @@ class Connection internal constructor(
     sealed interface Event {
         data class Clipboard(val text: String) : Event
         data class Problem(val message: String, val method: String? = null) : Event
+        data object SurfaceResumeDelayed : Event
         data object Bell : Event
     }
 
@@ -122,6 +125,18 @@ class Connection internal constructor(
     // Assigned and cancelled on the main thread. Cancellation cannot interrupt a JNI call.
     internal var startup: Job? = null
     private var started = false
+    private var visibleScreens = 0
+
+    internal val surfaceVisible: Boolean get() = synchronized(this) { !closed && visibleScreens > 0 }
+
+    /** A connection can outlive a screen, or briefly have two during activity recreation. */
+    internal fun showSurface() = synchronized(this) {
+        if (++visibleScreens == 1 && id != 0L) sessions.setSurfaceActive(id, true)
+    }
+
+    internal fun hideSurface() = synchronized(this) {
+        if (visibleScreens > 0 && --visibleScreens == 0 && id != 0L) sessions.setSurfaceActive(id, false)
+    }
 
     /** The grid the view wants; re-sent once the daemon's boot is known. */
     @Volatile
@@ -141,9 +156,12 @@ class Connection internal constructor(
             fail(e.message.orEmpty())
             return
         }
-        // Never hold the lock across JNI. Either close() owns the handle or we release it here.
+        // Connect outside the lock. The visibility setter only wakes the native screen thread.
         val accepted = synchronized(this) {
-            if (!closed) id = session
+            if (!closed) {
+                id = session
+                if (!surfaceVisible) sessions.setSurfaceActive(session, false)
+            }
             !closed
         }
         if (!accepted) {
@@ -165,7 +183,8 @@ class Connection internal constructor(
 
     private fun pump(session: Long, onNotification: (AgentNotification) -> Unit) {
         while (!closed && id == session) {
-            val json = sessions.nextEvent(session, 500) ?: continue
+            // Data and disconnect both wake this wait. No twice-per-second idle polling.
+            val json = sessions.nextEvent(session, 60_000) ?: continue
             if (live() != session) return
             val event = JSONObject(json)
             when (event.optString("type")) {
@@ -188,6 +207,7 @@ class Connection internal constructor(
                 "clipboard" -> _events.tryEmit(Event.Clipboard(event.optString("text")))
                 "bell" -> _events.tryEmit(Event.Bell)
                 "rejected" -> _events.tryEmit(Event.Problem(event.optString("reason")))
+                "surface_resume_delayed" -> _events.tryEmit(Event.SurfaceResumeDelayed)
                 "version_mismatch" -> transition(State.Incompatible.parse(event))
                 "herdr_missing" -> {
                     transition(State.HerdrMissing)

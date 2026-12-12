@@ -68,6 +68,12 @@ pub(crate) struct Health {
     pub(crate) ping: Option<(Instant, Instant)>,
 }
 impl Health {
+    // Bellterm: a quiet client need only wake for its next probe or the reply deadline.
+    fn next_check(&self) -> Instant {
+        self.ping
+            .map_or(self.received + Duration::from_secs(5), |(_, due)| due)
+    }
+
     pub(crate) fn new(now: Instant) -> Self {
         Self {
             received: now,
@@ -99,9 +105,7 @@ impl Health {
             tracing::warn!(category = "health_check", "client timeout");
             return Err(Error::HealthTimeout);
         }
-        if self.ping.is_none()
-            && now.saturating_duration_since(self.received) >= Duration::from_secs(5)
-        {
+        if self.ping.is_none() && now >= self.next_check() {
             self.ping = Some((now, now + PING_TIMEOUT));
             return Ok(true);
         }
@@ -136,6 +140,19 @@ impl Session {
             images: ImageStore::default(),
             pending: None,
         }
+    }
+
+    /// Bellterm: on Unix the socket and the command wake pipe are polled together.
+    /// Keep the short timeout through setup, partial transfers and pending requests.
+    pub(crate) fn idle_timeout(&self, now: Instant) -> Duration {
+        if cfg!(unix)
+            && self.snapshot.is_some()
+            && self.pending.is_none()
+            && let Some(health) = &self.health
+        {
+            return health.next_check().saturating_duration_since(now);
+        }
+        POLL
     }
 
     pub(crate) fn check_timeouts(&self) -> Result<()> {
@@ -342,10 +359,12 @@ pub(crate) fn run_connection(
         }
         // Commands left behind by the batch bound must not wait out a poll;
         // ones fenced by a request, an image, or a partial frame do.
-        let timeout = if queued.is_none() && reader.started.is_none() && !commands.is_empty() {
+        let timeout = if queued.is_some() || reader.started.is_some() {
+            POLL
+        } else if !commands.is_empty() {
             Duration::ZERO
         } else {
-            POLL
+            session.idle_timeout(Instant::now())
         };
         if !commands.wait(&stream, timeout)? {
             continue;

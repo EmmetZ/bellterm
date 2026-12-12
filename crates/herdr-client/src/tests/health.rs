@@ -1,5 +1,28 @@
 use super::*;
 
+#[cfg(unix)]
+#[test]
+fn bellterm_idle_wait_tracks_health_deadlines_only_after_the_snapshot() {
+    let now = Instant::now();
+    let mut session = Session::new(true, true);
+    session.health = Some(Health::new(now));
+    assert_eq!(session.idle_timeout(now), POLL);
+    session.snapshot = Some(Arc::new(serde_json::from_str(SNAPSHOT).unwrap()));
+    assert_eq!(session.idle_timeout(now), Duration::from_secs(5));
+    let ping = now + Duration::from_secs(5);
+    assert_eq!(session.idle_timeout(ping), Duration::ZERO);
+    assert!(session.health.as_mut().unwrap().tick(ping).unwrap());
+    assert_eq!(session.idle_timeout(ping), limits::PING_TIMEOUT);
+    session.health.as_mut().unwrap().probe(ping);
+    assert_eq!(session.idle_timeout(ping), limits::LIVENESS_TIMEOUT);
+    session.pending = Some(Pending {
+        id: "request".into(),
+        bytes: vec![],
+        started: ping,
+    });
+    assert_eq!(session.idle_timeout(ping), POLL);
+}
+
 #[test]
 fn health_probes_quiet_hosts_and_any_complete_message_satisfies_probe() {
     let now = Instant::now();

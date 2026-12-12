@@ -15,7 +15,9 @@ class ConnectionTest {
     private class FakeSessions : Sessions {
         var opens = 0
         val releases = mutableListOf<Long>()
+        val visibility = mutableListOf<Boolean>()
         var duringConnect: () -> Unit = {}
+        var duringPoll: () -> Unit = {}
         val polling = CountDownLatch(1)
         val released = CountDownLatch(1)
 
@@ -27,7 +29,12 @@ class ConnectionTest {
 
         override fun nextEvent(id: Long, timeoutMs: Int): String {
             polling.countDown()
+            duringPoll()
             return """{"type":"closed","reason":"done"}"""
+        }
+
+        override fun setSurfaceActive(id: Long, active: Boolean) {
+            visibility.add(active)
         }
 
         override fun disconnect(id: Long) {
@@ -38,6 +45,46 @@ class ConnectionTest {
 
     private val sessions = FakeSessions()
     private val connection = Connection(node, sessions = sessions)
+
+    @Test
+    fun onlyTheFirstAndLastVisibleScreensChangeTheNativeSubscription() {
+        sessions.duringPoll = { sessions.released.await(5, TimeUnit.SECONDS) }
+        connection.start("{}") {}
+        try {
+            assertTrue(sessions.polling.await(5, TimeUnit.SECONDS))
+            assertEquals(listOf(false), sessions.visibility)
+            connection.showSurface()
+            connection.showSurface()
+            connection.hideSurface()
+            assertEquals(listOf(false, true), sessions.visibility)
+            connection.hideSurface()
+            connection.showSurface()
+            assertEquals(listOf(false, true, false, true), sessions.visibility)
+        } finally {
+            connection.close()
+        }
+        connection.hideSurface()
+        connection.showSurface()
+        assertFalse(connection.surfaceVisible)
+        assertEquals(listOf(false, true, false, true), sessions.visibility)
+    }
+
+    @Test
+    fun visibleAtStartupKeepsTheDefaultSubscription() {
+        connection.showSurface()
+        connection.start("{}") {}
+        assertTrue(sessions.released.await(5, TimeUnit.SECONDS))
+        assertTrue(sessions.visibility.isEmpty())
+    }
+
+    @Test
+    fun leavingDuringConnectPausesAsSoonAsTheHandleArrives() {
+        connection.showSurface()
+        sessions.duringConnect = { connection.hideSurface() }
+        connection.start("{}") {}
+        assertTrue(sessions.released.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf(false), sessions.visibility)
+    }
 
     @Test
     fun cancelWhilePreparingTheRouteNeverStartsNative() {

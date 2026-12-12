@@ -15,9 +15,12 @@ de640abbd7444e8878ed92176e3d6678adb49249. Changes: herdr-client can attach
 through a bridge stream the application connected itself (src/connect.rs,
 src/lib.rs, src/external_bridge.rs, src/external_bridge/); its advice for a
 daemon newer than the client names Bellterm as the app to update
-(src/compat.rs and its tests); their Cargo manifests state their licence
-instead of inheriting it from the workspace; and each directory carries a
-copy of the licence.
+(src/compat.rs and its tests). Idle Unix SSH connections wait for socket
+activity, commands or the next health check (src/session.rs and its tests).
+An optional test checks screen updates after resuming a session
+(tests/live.rs). Their Cargo manifests state their licence instead of
+inheriting it from the workspace. Each directory carries a copy of the
+licence.
 
 Portions of crates/herdr-protocol are adapted from Herdr
 (https://github.com/herdrdev/herdr), also licensed under Apache-2.0. The

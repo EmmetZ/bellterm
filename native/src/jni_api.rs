@@ -494,6 +494,20 @@ pub extern "system" fn Java_app_bellterm_core_Native_cancelPrompt<'local>(
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_app_bellterm_core_Native_setSurfaceActive<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: jlong,
+    active: jboolean,
+) {
+    env.with_env(|_| -> Result<_> {
+        session(id)?.set_surface_active(active);
+        Ok(())
+    })
+    .resolve::<DropInput>()
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bellterm_core_Native_setTheme<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,

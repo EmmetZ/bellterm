@@ -1,6 +1,9 @@
 use super::*;
 use serde_json::Value;
 
+#[cfg(unix)]
+mod visibility;
+
 fn json(event: UiEvent) -> Value {
     serde_json::from_str(&event.to_json()).unwrap()
 }

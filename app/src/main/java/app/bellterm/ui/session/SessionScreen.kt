@@ -81,6 +81,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.bellterm.BelltermApp
 import app.bellterm.R
 import app.bellterm.core.AgentStatus
@@ -217,13 +218,15 @@ fun SessionScreen(
             onPaneOpened(focusPane)
         }
     }
-    LaunchedEffect(frame) { terminal?.frame = frame }
     LaunchedEffect(connection) {
         connection.events.collect { event ->
             when (event) {
                 is Connection.Event.Clipboard -> context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Bellterm", event.text))
                 is Connection.Event.Bell -> if (vibrateOnBell) terminal?.performHapticFeedback(BellHaptic)
+                Connection.Event.SurfaceResumeDelayed -> launch {
+                    snackbar.showSnackbar(context.getString(R.string.surface_resume_delayed))
+                }
                 is Connection.Event.Problem -> launch {
                     val message = event.message.ifBlank {
                         event.method?.let { context.getString(R.string.method_failed, it) }
@@ -247,6 +250,10 @@ fun SessionScreen(
     val window = LocalView.current
     val viewedPane by rememberUpdatedState(focusedPane.takeUnless { drawerVisible || menu || prompt != null })
     if (active) {
+        LifecycleStartEffect(connection) {
+            connection.showSurface()
+            onStopOrDispose { connection.hideSurface() }
+        }
         DisposableEffect(connection, window, notifications) {
             val screen = NotificationRouter.Screen(
                 node.id,
