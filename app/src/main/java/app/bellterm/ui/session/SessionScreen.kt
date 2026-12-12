@@ -198,7 +198,9 @@ fun SessionScreen(
         (savedNodes + node).distinctBy { it.id }
             .sortedWith(compareBy<Node> { it.title.lowercase() }.thenBy { it.title }.thenBy { it.id })
     }
-    val displayedNode = hosts.first { it.id == node.id }
+    val displayedNode = hosts.first { it.id == node.id }.takeIf {
+        it.sameHost(node) && it.session == node.session
+    } ?: node
     val discovered = remember(hosts, host, listed) {
         // A machine is only the same route under the same host and session.
         val saved = hosts.filter { it.machine != null && it.jumpId == host?.id }

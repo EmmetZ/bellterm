@@ -61,7 +61,11 @@
     <string name="add_node">添加节点</string>
     <string name="edit_node">编辑节点</string>
     <string name="delete_node_title">删除节点“%1$s”？</string>
-    <string name="delete_node_text">此节点和通过它添加的 Herdr 主机将从本机移除。其他以它为跳板机的节点将改为直连。远程会话和程序不受影响。</string>
+    <string name="delete_node_text">本机将断开与此节点及经它访问的主机的连接，并移除此节点和通过它添加的 Herdr 主机。其他以它为跳板机的节点会保留，下次将直接连接。远程会话和程序不受影响。</string>
+    <string name="save_disconnect_title">保存更改并断开连接？</string>
+    <string name="save_disconnect_text">连接设置已更改。保存后，本机将断开与 %1$s 的连接，远程会话会继续运行。再次打开节点即可重新连接。</string>
+    <string name="save_disconnect">保存并断开</string>
+    <string name="password_save_failed">无法更新已保存的密码，请重试。</string>
     <string name="no_nodes_title">还没有节点</string>
     <string name="no_nodes_text">添加一台运行 Herdr 的主机，或从 ~/.ssh/config 导入节点。</string>
     <string name="no_matches">没有匹配的节点</string>

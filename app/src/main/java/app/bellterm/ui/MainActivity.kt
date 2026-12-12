@@ -147,14 +147,14 @@ class MainActivity : ComponentActivity() {
             screen = "session:$nodeId"
         }
 
-        fun open(node: Node) {
+        fun open(selected: Node) {
+            val node = app.nodes.get(selected.id) ?: return
             // A manual host switch supersedes the previous notification's destination.
             opened.value = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
-            val live = app.connection(node.id)?.isOpen == true
-            if (!live && app.passwordsToAsk(node).isNotEmpty()) {
+            if (!app.canReuse(node) && app.passwordsToAsk(node).isNotEmpty()) {
                 askPasswords = node.id
                 return
             }

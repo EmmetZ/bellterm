@@ -16,6 +16,25 @@ import org.json.JSONObject
  * straight to the core; a password typed for this connection wins.
  */
 object Routes {
+    /** Only the final node supplies a Herdr session and a keepalive interval. */
+    private fun sameHop(a: Node, b: Node, target: Boolean): Boolean {
+        if (a.id != b.id || !a.sameHost(b)) return false
+        if (target && (a.session != b.session || a.keepAlive != b.keepAlive)) return false
+        if (a.machine != null) return true
+        return a.auth == b.auth && (a.auth == AuthMethod.Password ||
+            (a.identityId ?: Keychain.DEVICE) == (b.identityId ?: Keychain.DEVICE))
+    }
+
+    /** Compare the route actually dialled, ignoring names, icons, groups and usage timestamps. */
+    fun sameConnection(route: List<Node>, other: List<Node>): Boolean =
+        route.isNotEmpty() && route.size == other.size &&
+            route.indices.all { sameHop(route[it], other[it], it == route.lastIndex) }
+
+    fun affectedByEdit(route: List<Node>, edited: Node, passwordChanged: Boolean): Boolean {
+        val index = route.indexOfFirst { it.id == edited.id }
+        return index >= 0 && (passwordChanged || !sameHop(route[index], edited, index == route.lastIndex))
+    }
+
     /** The nodes in [route] Bellterm itself signs in to. */
     fun sshHops(route: List<Node>): List<Node> = if (route.lastOrNull()?.machine != null) route.dropLast(1) else route
 

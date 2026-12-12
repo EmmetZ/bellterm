@@ -105,6 +105,11 @@ class BelltermApp : Application() {
 
     fun connection(nodeId: String): Connection? = _connections.value[nodeId]
 
+    private fun reusable(node: Node, route: Result<List<Node>>): Connection? =
+        connection(node.id)?.takeIf { it.isOpen && Routes.sameConnection(it.route, route.getOrNull().orEmpty()) }
+
+    fun canReuse(node: Node): Boolean = reusable(node, nodes.route(node)) != null
+
     /**
      * Attach to [node] along its jump hosts, reusing a live connection.
      * [passwords] maps node IDs on the route to passwords typed for this
@@ -113,24 +118,26 @@ class BelltermApp : Application() {
      * password.
      */
     fun connect(node: Node, passwords: Map<String, String>, remember: Boolean = false): Connection {
-        _connections.value[node.id]?.takeIf { it.isOpen }?.let { return it }
+        // Resolve just once. The reuse check and the native connection must see the same hops.
+        val route = nodes.route(node)
+        if (passwords.isEmpty()) reusable(node, route)?.let { return it }
         _connections.value[node.id]?.close()
-        val connection = Connection(node) { source, os ->
+        val connection = Connection(node, route.getOrElse { listOf(node) }) { source, os ->
             scope.launch {
                 if (_connections.value[node.id] === source) nodes.recordHostOs(node, os)
             }
         }
         _connections.value = _connections.value + (node.id to connection)
         nodes.touch(node)
-        scope.launch(Dispatchers.IO) {
+        connection.startup = scope.launch(Dispatchers.IO) {
             val initialTheme = terminalScheme()
-            val document = routeDocument(node, passwords, remember, initialTheme).getOrElse {
+            val document = routeDocument(route, passwords, remember, connection, initialTheme).getOrElse {
                 connection.fail(it.message.orEmpty())
                 return@launch
             }
             connection.start(document) { event ->
                 scope.launch {
-                    if (_connections.value[node.id] === connection) notifications.deliver(node, event)
+                    if (_connections.value[node.id] === connection) notifications.deliver(nodes.get(node.id) ?: node, event)
                 }
             }
             // Settings can change while the route is loading and the connection has no native ID yet.
@@ -143,14 +150,15 @@ class BelltermApp : Application() {
         return connection
     }
 
-    /** The route document for [node], or a failure whose message says why not. Call off the main thread. */
+    /** Build a route document from a snapshot of the nodes. Call off the main thread. */
     private fun routeDocument(
-        node: Node,
+        resolved: Result<List<Node>>,
         passwords: Map<String, String>,
         remember: Boolean,
+        owner: Connection? = null,
         scheme: TerminalScheme = terminalScheme(),
     ): Result<String> {
-        val route = nodes.route(node).getOrElse {
+        val route = resolved.getOrElse {
             return Result.failure(IllegalStateException(routeMessage((it as? RouteException)?.problem)))
         }
         val hops = Routes.sshHops(route)
@@ -163,9 +171,14 @@ class BelltermApp : Application() {
         }
         // A password typed but not remembered also clears any saved one,
         // which is how a rejected saved password is replaced or dropped.
-        if (remember) passwords.forEach(keychain::savePassword) else passwords.keys.forEach(keychain::forgetPassword)
-        return runCatching { Routes.document(route, nodes, keychain, passwords, this.settings.lastGrid, scheme) }
-            .recoverCatching { throw IllegalStateException(getString(R.string.key_unreadable)) }
+        return runCatching {
+            if (passwords.isNotEmpty()) synchronized(keychain) {
+                // A cancelled attempt must not restore a deleted or replaced password.
+                check(owner != null && connection(owner.node.id) === owner)
+                if (remember) passwords.forEach(keychain::savePassword) else passwords.keys.forEach(keychain::forgetPassword)
+            }
+            Routes.document(route, nodes, keychain, passwords, this.settings.lastGrid, scheme)
+        }.recoverCatching { throw IllegalStateException(getString(R.string.key_unreadable)) }
     }
 
     /**
@@ -175,11 +188,13 @@ class BelltermApp : Application() {
     fun setupHerdr(node: Node, passwords: Map<String, String>, remember: Boolean = false) {
         val connection = _connections.value[node.id] ?: return
         val current = nodes.get(node.id) ?: node
+        val route = nodes.route(current)
         connection.settingUp()
         scope.launch(Dispatchers.IO) {
-            val document = routeDocument(current, passwords, remember).getOrElse {
+            val document = routeDocument(route, passwords, remember, connection).getOrElse {
                 return@launch connection.setupFailed(HerdrSetup(null, it.message.orEmpty()))
             }
+            if (_connections.value[node.id] !== connection) return@launch
             val setup = try {
                 HerdrSetup.parse(Native.setupHerdr(document))
             } catch (e: IOException) {
@@ -199,7 +214,7 @@ class BelltermApp : Application() {
      */
     fun machines(host: Node): Result<List<Machine>> {
         if (passwordsToAsk(host).isNotEmpty()) return Result.failure(IllegalStateException(getString(R.string.machines_need_password)))
-        val document = routeDocument(host, emptyMap(), remember = false).getOrElse { return Result.failure(it) }
+        val document = routeDocument(nodes.route(host), emptyMap(), remember = false).getOrElse { return Result.failure(it) }
         return runCatching { Machines.parse(Native.listMachines(document)) }
     }
 
@@ -219,15 +234,42 @@ class BelltermApp : Application() {
         return connect(nodes.get(node.id) ?: node, passwords, remember)
     }
 
-    fun disconnect(nodeId: String) {
-        _connections.value[nodeId]?.close()
-        _connections.value = _connections.value - nodeId
-        ConnectionService.update(this)
+    fun affectedConnections(node: Node, passwordChanged: Boolean): List<Connection> =
+        _connections.value.values.filter { Routes.affectedByEdit(it.route, node, passwordChanged) }
+
+    /** Stop old routes before publishing the new destination. Never reconnect without a user action. */
+    suspend fun saveNode(node: Node, password: String?, forgetPassword: Boolean): Boolean {
+        val changed = password != null || forgetPassword
+        disconnect(affectedConnections(node, changed))
+        if (changed) {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (password != null) keychain.savePassword(node.id, password) else keychain.forgetPassword(node.id)
+                }.isSuccess
+            }
+            if (!saved) return false
+        }
+        val renamed = connection(node.id) != null && nodes.get(node.id)?.title != node.title
+        nodes.upsert(node)
+        if (renamed) ConnectionService.update(this)
+        return true
     }
 
-    fun disconnectAll() {
-        _connections.value.values.forEach { it.close() }
-        _connections.value = emptyMap()
+    fun deleteNode(node: Node) {
+        // Ordinary jump clients keep their settings, but their next route is direct.
+        val removed = nodes.delete(node)
+        disconnect(_connections.value.values.filter { it.node.id in removed || it.route.any { hop -> hop.id == node.id } })
+        scope.launch(Dispatchers.IO) { removed.forEach(keychain::forgetPassword) }
+    }
+
+    fun disconnect(nodeId: String) = disconnect(listOfNotNull(connection(nodeId)))
+
+    fun disconnectAll() = disconnect(_connections.value.values)
+
+    private fun disconnect(connections: Collection<Connection>) {
+        if (connections.isEmpty()) return
+        _connections.value = _connections.value - connections.map { it.node.id }
+        connections.forEach { it.close() }
         ConnectionService.update(this)
     }
 

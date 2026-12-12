@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,10 +37,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.bellterm.BelltermApp
 import app.bellterm.R
+import app.bellterm.core.Connection
 import app.bellterm.data.AuthMethod
 import app.bellterm.data.Keychain
 import app.bellterm.data.Node
 import app.bellterm.ui.components.ColorPicker
+import app.bellterm.ui.components.ConfirmDialog
 import app.bellterm.ui.glass.AppGroup
 import app.bellterm.ui.components.NodeAvatar
 import app.bellterm.ui.glass.SectionHeader
@@ -48,7 +52,6 @@ import app.bellterm.ui.glass.AppTextField
 import app.bellterm.ui.glass.GlassScreen
 import app.bellterm.ui.glass.AppSegmentedControl
 import app.bellterm.ui.glass.MenuShape
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Adds or edits a node: where it is, how to sign in, how to reach it, how it looks. */
@@ -70,8 +73,12 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
     var icon by rememberSaveable { mutableStateOf(initial?.icon) }
     var keepAlive by rememberSaveable { mutableStateOf((initial?.keepAlive ?: 15).toString()) }
     // Blank keeps whatever is saved; the saved password itself is never shown.
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var forgetPassword by rememberSaveable { mutableStateOf(false) }
+    var confirmDisconnect by remember { mutableStateOf<List<String>?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val machine = initial?.takeIf { it.machine != null }
     val hasSaved = machine == null && initial?.let { app.keychain.hasPassword(it.id) } == true && !forgetPassword
 
@@ -83,17 +90,13 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
         Node.validSession(session) && keepAliveValue != null && validIdentity
     val candidates = app.nodes.jumpCandidates(initial)
 
-    fun save() {
+    fun save(confirmed: Boolean = false) {
+        if (saving) return
         // A Herdr machine owns no SSH credentials or route settings on this device.
         val base = (initial ?: Node(name = "", address = "", user = "")).copy(
             name = name.trim(), group = group.trim(), color = color, icon = icon,
         )
-        if (machine != null) {
-            app.nodes.upsert(base)
-            onDone()
-            return
-        }
-        val saved = base.copy(
+        val saved = if (machine != null) base else base.copy(
             address = address.trim(),
             port = portValue ?: 22,
             user = user.trim(),
@@ -103,28 +106,47 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
             jumpId = jumpId,
             keepAlive = keepAliveValue ?: 15,
         )
-        app.nodes.upsert(if (saved.sameHost(base)) saved else saved.copy(detectedIcon = null))
         val secret = password.takeIf { auth == AuthMethod.Password && it.isNotEmpty() }
-        val forget = auth != AuthMethod.Password || forgetPassword
-        app.scope.launch(Dispatchers.IO) {
-            when {
-                secret != null -> app.keychain.savePassword(saved.id, secret)
-                forget -> app.keychain.forgetPassword(saved.id)
+        val forget = forgetPassword || (initial?.auth == AuthMethod.Password && auth != AuthMethod.Password)
+        if (!confirmed) {
+            val affected = app.affectedConnections(saved, secret != null || forget)
+                .filter { it.isOpen || it.state.value is Connection.State.SettingUp }
+            if (affected.isNotEmpty()) {
+                confirmDisconnect = affected.map { app.nodes.get(it.node.id)?.title ?: it.node.title }
+                return
             }
         }
-        onDone()
+        saving = true
+        scope.launch {
+            val node = if (saved.sameHost(base)) saved else saved.copy(detectedIcon = null)
+            if (app.saveNode(node, secret, forget)) {
+                onDone()
+            } else {
+                saving = false
+                saveFailed = true
+            }
+        }
     }
 
-    BackHandler(onBack = onDone)
+    confirmDisconnect?.let { names ->
+        ConfirmDialog(
+            title = stringResource(R.string.save_disconnect_title),
+            text = stringResource(R.string.save_disconnect_text, names.joinToString(", ")),
+            confirm = stringResource(R.string.save_disconnect),
+            onConfirm = { confirmDisconnect = null; save(confirmed = true) },
+            onDismiss = { confirmDisconnect = null },
+        )
+    }
+    BackHandler { if (!saving) onDone() }
     GlassScreen(
         title = stringResource(if (initial == null) R.string.add_node else R.string.edit_node),
-        onBack = onDone,
+        onBack = { if (!saving) onDone() },
         actions = {
             AppButton(
                 stringResource(R.string.save),
-                onClick = ::save,
+                onClick = { save() },
                 primary = true,
-                enabled = valid,
+                enabled = valid && !saving,
                 icon = Icons.Default.Check,
                 modifier = Modifier.testTag("save"),
             )
@@ -205,6 +227,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
             SectionHeader(stringResource(R.string.section_sign_in))
             Fields {
+                if (saveFailed) Text(stringResource(R.string.password_save_failed), color = MaterialTheme.colorScheme.error)
                 AppSegmentedControl(
                     options = AuthMethod.entries.map { stringResource(if (it == AuthMethod.Key) R.string.auth_key else R.string.auth_password) },
                     selected = AuthMethod.entries.indexOf(auth),

@@ -21,6 +21,8 @@ import app.bellterm.data.ReleaseNotes
 import app.bellterm.data.ThemeMode
 import app.bellterm.ui.MainActivity
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.regex.Pattern
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,8 +73,7 @@ class GlassUiTest {
     fun cleanUp() {
         instrumentation.runOnMainSync {
             app.nodes.nodes.value.filter { it.name.startsWith("e2e-") }.forEach { node ->
-                app.disconnect(node.id)
-                app.nodes.delete(node)
+                app.deleteNode(node)
             }
         }
     }
@@ -123,6 +124,105 @@ class GlassUiTest {
     }
 
     @Test
+    fun editLiveRouteConfirmsAndReleasesOldSocket() {
+        // Hold the SSH handshake on loopback. No external host or credentials are needed.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = TIMEOUT.toInt()
+            val node = Node(name = NODE, address = "127.0.0.1", port = server.localPort, user = "dev")
+            val original = onMain {
+                app.nodes.upsert(node)
+                app.connect(node, emptyMap())
+            }
+            server.accept().use { peer ->
+                need(By.res("node_more:$NODE")).click()
+                need(By.text(string(R.string.edit))).click()
+                type("field:name", RENAMED)
+                need(By.res("save")).click()
+                need(By.res("node:$RENAMED"))
+                assertTrue(original === onMain { app.connect(app.nodes.get(node.id)!!, emptyMap()) })
+
+                need(By.res("node_more:$RENAMED")).click()
+                need(By.text(string(R.string.edit))).click()
+                type("field:address", "other.invalid")
+                need(By.res("save")).click()
+                need(By.text(string(R.string.save_disconnect_title)))
+                shot("save_disconnect")
+                need(By.text(string(android.R.string.cancel))).click()
+                assertEquals(node.address, app.nodes.get(node.id)?.address)
+                assertTrue(original.isOpen)
+
+                need(By.res("save")).click()
+                need(By.text(string(R.string.save_disconnect))).click()
+                need(By.text("dev@other.invalid:${node.port}"))
+                assertFalse(original.isOpen)
+                assertEquals(null, app.connection(node.id))
+                peer.soTimeout = TIMEOUT.toInt()
+                val input = peer.getInputStream()
+                while (input.read() != -1) {
+                    // Drain the SSH version sent before disconnecting. A lingering socket times out.
+                }
+            }
+        }
+    }
+
+    @Test
+    fun changingAJumpHostPreventsReuseEvenWithTheSameNodeIds() {
+        val loopback = InetAddress.getByName("127.0.0.1")
+        ServerSocket(0, 1, loopback).use { first ->
+            ServerSocket(0, 1, loopback).use { second ->
+                first.soTimeout = TIMEOUT.toInt()
+                second.soTimeout = TIMEOUT.toInt()
+                val jump = Node(name = HOST_NODE, address = "127.0.0.1", port = first.localPort, user = "dev")
+                val node = Node(name = NODE, address = "target.invalid", user = "dev", jumpId = jump.id)
+                val original = onMain {
+                    app.nodes.upsertAll(listOf(jump, node))
+                    app.connect(node, emptyMap())
+                }
+                first.accept().use {
+                    assertTrue(app.canReuse(node))
+                    // Simulate an edit outside the editor, so connect itself has to reject the old route.
+                    onMain { app.nodes.upsert(jump.copy(port = second.localPort)) }
+                    assertFalse(app.canReuse(node))
+                    val replacement = onMain { app.connect(node, emptyMap()) }
+                    second.accept().use {
+                        assertFalse(original.isOpen)
+                        assertTrue(replacement.isOpen)
+                        assertTrue(app.connection(node.id) === replacement)
+                        onMain { app.disconnect(node.id) }
+                        assertFalse(replacement.isOpen)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun deleteRelayClosesDependentRoutesAndKeepsOtherNodes() {
+        ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
+            val host = Node(name = HOST_NODE, address = "127.0.0.1", port = server.localPort, user = "dev")
+            val ordinary = Node(name = "e2e-jump", address = "jump.invalid", user = "dev", jumpId = host.id)
+            val chained = Node(name = "e2e-target", address = "target.invalid", user = "dev", jumpId = ordinary.id)
+            val unrelated = Node(name = "e2e-other", address = host.address, port = host.port, user = "dev")
+            val machine = onMain {
+                app.nodes.upsertAll(listOf(host, ordinary, chained, unrelated))
+                app.nodes.machine(host, "e2e-build", "dev@build.invalid", "work")
+            }
+            val affected = listOf(host, ordinary, chained, machine)
+            val originals = onMain { (affected + unrelated).associateWith { app.connect(it, emptyMap()) } }
+            assertTrue(originals.values.all { it.isOpen })
+            deleteNode(HOST_NODE)
+            assertTrue(waitFor { affected.all { app.connection(it.id) == null } })
+            assertTrue(affected.none { originals.getValue(it).isOpen })
+            assertEquals(null, app.nodes.get(machine.id))
+            assertEquals(null, app.nodes.get(host.id))
+            assertEquals(null, app.nodes.get(ordinary.id)!!.jumpId)
+            assertEquals(ordinary.id, app.nodes.get(chained.id)?.jumpId)
+            assertTrue(originals.getValue(unrelated) === app.connection(unrelated.id))
+            assertTrue(originals.getValue(unrelated).isOpen)
+        }
+    }
+
+    @Test
     fun editSavedMachineAppearance() {
         val host = Node(name = HOST_NODE, address = "host.invalid", user = "dev", detectedIcon = HostIcon.Debian)
         val machine = onMain {
@@ -140,7 +240,12 @@ class GlassUiTest {
         need(By.res("icon_search"))
         shot("machine_icons")
         type("icon_search", "ubun")
+        // Ubuntu is already visible before filtering, but moves to the first row afterwards.
+        assertTrue(device.wait(Until.gone(By.text(string(R.string.icon_automatic))), TIMEOUT))
+        device.waitForIdle()
         need(By.text("Ubuntu")).click()
+        assertTrue(device.wait(Until.gone(By.res("icon_search")), TIMEOUT))
+        need(By.text("Ubuntu"), "selected icon in the editor")
         type("field:name", RENAMED)
         assertFalse(device.hasObject(By.res("field:user")))
         shot("machine_edit")

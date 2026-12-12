@@ -45,7 +45,7 @@ class ConnectionService : Service() {
             return START_NOT_STICKY
         }
         // The map also contains attempts awaiting authentication and failed sessions.
-        val name = connections.values.singleOrNull()?.node?.title
+        val name = connections.values.singleOrNull()?.node?.let { app.nodes.get(it.id)?.title ?: it.title }
         val states = connections.values.map { it.state }
         var displayed = connectionText(name, states.map { it.value })
         ServiceCompat.startForeground(

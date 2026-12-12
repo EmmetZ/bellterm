@@ -1,6 +1,7 @@
 package app.bellterm.core
 
 import app.bellterm.data.Node
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -8,12 +9,30 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.io.IOException
 
+/** The three operations that own and drain a native session. */
+internal interface Sessions {
+    fun connect(configJson: String): Long
+    fun nextEvent(id: Long, timeoutMs: Int): String?
+    fun disconnect(id: Long)
+}
+
+private object NativeSessions : Sessions {
+    override fun connect(configJson: String) = Native.connect(configJson)
+    override fun nextEvent(id: Long, timeoutMs: Int) = Native.nextEvent(id, timeoutMs)
+    override fun disconnect(id: Long) = Native.disconnect(id)
+}
+
 /**
  * One attached daemon. A reader thread drains the native event queue and
  * publishes the latest frame and shell view as state; the UI renders whatever
  * is current, so it never falls behind the daemon.
  */
-class Connection(val node: Node, private val onHostOs: (Connection, String) -> Unit = { _, _ -> }) {
+class Connection internal constructor(
+    val node: Node,
+    val route: List<Node> = listOf(node),
+    private val sessions: Sessions = NativeSessions,
+    private val onHostOs: (Connection, String) -> Unit = { _, _ -> },
+) {
     sealed interface State {
         data object Connecting : State
         data class Connected(val serverVersion: String) : State
@@ -100,6 +119,10 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
     @Volatile
     private var closed = false
 
+    // Assigned and cancelled on the main thread. Cancellation cannot interrupt a JNI call.
+    internal var startup: Job? = null
+    private var started = false
+
     /** The grid the view wants; re-sent once the daemon's boot is known. */
     @Volatile
     private var grid: IntArray? = null
@@ -108,33 +131,42 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
 
     /** [configJson] is the route document; it holds secrets and is not kept. */
     fun start(configJson: String, onNotification: (AgentNotification) -> Unit) {
-        _state.value = State.Connecting
-        closed = false
+        synchronized(this) {
+            if (closed || started) return
+            started = true
+        }
         val session = try {
-            Native.connect(configJson)
+            sessions.connect(configJson)
         } catch (e: IOException) {
             fail(e.message.orEmpty())
             return
         }
-        id = session
+        // Never hold the lock across JNI. Either close() owns the handle or we release it here.
+        val accepted = synchronized(this) {
+            if (!closed) id = session
+            !closed
+        }
+        if (!accepted) {
+            sessions.disconnect(session)
+            return
+        }
         Thread({ pump(session, onNotification) }, "bellterm-events").apply { isDaemon = true }.start()
     }
 
-    fun fail(reason: String) {
-        _state.value = State.Failed(reason)
+    private fun transition(state: State) = synchronized(this) {
+        if (!closed) _state.value = state
     }
 
-    fun settingUp() {
-        _state.value = State.SettingUp
-    }
+    fun fail(reason: String) = transition(State.Failed(reason))
 
-    fun setupFailed(outcome: HerdrSetup) {
-        _state.value = State.SetupFailed(outcome.exitStatus, outcome.output)
-    }
+    fun settingUp() = transition(State.SettingUp)
+
+    fun setupFailed(outcome: HerdrSetup) = transition(State.SetupFailed(outcome.exitStatus, outcome.output))
 
     private fun pump(session: Long, onNotification: (AgentNotification) -> Unit) {
         while (!closed && id == session) {
-            val json = Native.nextEvent(session, 500) ?: continue
+            val json = sessions.nextEvent(session, 500) ?: continue
+            if (live() != session) return
             val event = JSONObject(json)
             when (event.optString("type")) {
                 "frame" -> Native.takeFrame(session)?.let { RenderFrame.parse(it) }?.let { _frame.value = it }
@@ -146,38 +178,42 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
                 }
                 "connected" -> {
                     _authPrompt.value = null
-                    _state.value = State.Connected(event.optString("server_version"))
+                    transition(State.Connected(event.optString("server_version")))
                 }
                 "host_os" -> onHostOs(this, event.getString("id"))
-                "auth_prompt" -> _authPrompt.value = AuthPrompt.parse(event)
+                "auth_prompt" -> synchronized(this) {
+                    if (!closed) _authPrompt.value = AuthPrompt.parse(event)
+                }
                 "notification" -> onNotification(AgentNotification.parse(event))
                 "clipboard" -> _events.tryEmit(Event.Clipboard(event.optString("text")))
                 "bell" -> _events.tryEmit(Event.Bell)
                 "rejected" -> _events.tryEmit(Event.Problem(event.optString("reason")))
-                "version_mismatch" -> _state.value = State.Incompatible.parse(event)
+                "version_mismatch" -> transition(State.Incompatible.parse(event))
                 "herdr_missing" -> {
-                    _state.value = State.HerdrMissing
+                    transition(State.HerdrMissing)
                     finish(session)
                     return
                 }
                 "auth_rejected" -> {
-                    _state.value = State.AuthRejected(event.optInt("hop"), event.optString("host"))
+                    transition(State.AuthRejected(event.optInt("hop"), event.optString("host")))
                     finish(session)
                     return
                 }
                 "host_key" -> {
-                    _state.value = State.UntrustedHostKey(
-                        event.optInt("hop"),
-                        event.optString("host"),
-                        event.optString("fingerprint"),
-                        event.optBoolean("changed"),
+                    transition(
+                        State.UntrustedHostKey(
+                            event.optInt("hop"),
+                            event.optString("host"),
+                            event.optString("fingerprint"),
+                            event.optBoolean("changed"),
+                        ),
                     )
                     finish(session)
                     return
                 }
                 "disconnected", "closed" -> {
                     if (_state.value !is State.Incompatible) {
-                        _state.value = State.Disconnected(event.optString("reason"))
+                        transition(State.Disconnected(event.optString("reason")))
                     }
                     finish(session)
                     return
@@ -187,23 +223,29 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
     }
 
     private fun finish(session: Long) {
-        _authPrompt.value = null
-        Native.disconnect(session)
-        if (id == session) id = 0
+        synchronized(this) {
+            if (id != session) return
+            id = 0
+            _authPrompt.value = null
+        }
+        sessions.disconnect(session)
     }
 
     /** The ID input and requests go to, or 0 when not connected. */
     private fun live(): Long = if (closed) 0 else id
 
     fun close() {
-        closed = true
-        _authPrompt.value = null
-        val session = id
-        id = 0
-        if (session != 0L) Native.disconnect(session)
-        if (_state.value is State.Connecting || _state.value is State.Connected) {
+        val session = synchronized(this) {
+            if (closed) return
+            closed = true
+            val current = id
+            id = 0
+            _authPrompt.value = null
             _state.value = State.Disconnected()
+            current
         }
+        startup?.cancel()
+        if (session != 0L) sessions.disconnect(session)
     }
 
     fun key(pane: String?, keyCode: Int, metaState: Int, unicode: Int, repeat: Boolean): Boolean =

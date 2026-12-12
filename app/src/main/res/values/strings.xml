@@ -62,7 +62,11 @@
     <string name="add_node">Add node</string>
     <string name="edit_node">Edit node</string>
     <string name="delete_node_title">Delete %1$s?</string>
-    <string name="delete_node_text">This removes the node and any Herdr machines added through it from this device. Other nodes that used it as a jump host will connect directly. Remote sessions and programs keep running.</string>
+    <string name="delete_node_text">This device will disconnect from the node and any hosts reached through it. The node and its saved Herdr machines will be removed. Other nodes that used it as a jump host will connect directly next time. Remote sessions and programs keep running.</string>
+    <string name="save_disconnect_title">Save changes and disconnect?</string>
+    <string name="save_disconnect_text">The connection settings have changed. Saving will disconnect %1$s on this device. Remote sessions keep running. Open the affected nodes to reconnect.</string>
+    <string name="save_disconnect">Save and disconnect</string>
+    <string name="password_save_failed">Could not update the saved password. Please try again.</string>
     <string name="no_nodes_title">No nodes yet</string>
     <string name="no_nodes_text">Add a host that runs Herdr, or import the hosts in your ~/.ssh/config.</string>
     <string name="no_matches">No nodes match</string>

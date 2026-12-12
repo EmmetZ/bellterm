@@ -53,14 +53,12 @@ class NodeStore(context: Context) {
 
     /**
      * Removes the node with the machines it saved, which only it can reach;
-     * other nodes that jumped through it now connect directly.
+     * other nodes that jumped through it now connect directly. Returns the removed IDs.
      */
-    fun delete(node: Node) {
-        save(
-            _nodes.value
-                .filterNot { it.id == node.id || (it.machine != null && it.jumpId == node.id) }
-                .map { if (it.jumpId == node.id) it.copy(jumpId = null) else it },
-        )
+    fun delete(node: Node): Set<String> {
+        val (removed, kept) = _nodes.value.partition { it.id == node.id || (it.machine != null && it.jumpId == node.id) }
+        save(kept.map { if (it.jumpId == node.id) it.copy(jumpId = null) else it })
+        return removed.mapTo(mutableSetOf()) { it.id }
     }
 
     /** The node for [host]'s saved machine [target] and [session], added when new. */

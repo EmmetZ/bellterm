@@ -28,6 +28,11 @@ loader only supports from Android 10.
 - **Switching hosts.** Tap the host card at the top of the session drawer
   to open a floating list. Workspaces and agents stay in place. The drawer
   stays open when you choose another host.
+- **Editing a connected node.** Changing its name, group, colour or icon
+  keeps the connection open. If an edit changes an active connection,
+  Bellterm lists the affected nodes before saving, including any reached
+  through an edited jump host. Confirm to disconnect them on this device,
+  then reopen the nodes to use the new settings. Remote sessions keep running.
 - **Host icons.** After connecting, Bellterm checks the target OS in the
   background. On POSIX systems it runs `uname -s` and, for Linux, reads
   the ID from `os-release`. This also works through a saved machine's relay.
@@ -38,7 +43,9 @@ loader only supports from Android 10.
   the SSH route.
 - **Jump hosts.** A node can name another node as its jump host, which can have
   its own, as `ssh -J a,b host` does. Every hop's host key is checked and
-  trusted separately; the trust prompt names the hop.
+  trusted separately. The trust prompt names the hop. Deleting a jump host
+  disconnects routes through it. Ordinary nodes that used it as their
+  immediate jump host are kept and connect directly next time.
 - **Herdr's saved machines.** When Herdr on a host has saved SSH machines
   with `herdr machine add`, the host picker also lists machines
   you haven't opened yet under **Machines**. Tapping one opens its

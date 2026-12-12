@@ -220,9 +220,7 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
             text = stringResource(R.string.delete_node_text),
             confirm = stringResource(R.string.delete),
             onConfirm = {
-                app.disconnect(node.id)
-                app.nodes.delete(node)
-                app.keychain.forgetPassword(node.id)
+                app.deleteNode(node)
                 deleting = null
             },
             onDismiss = { deleting = null },
