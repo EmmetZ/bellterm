@@ -115,6 +115,7 @@
     <string name="enter_password">重新输入密码</string>
     <string name="workspaces">工作区</string>
     <string name="agents">代理</string>
+    <string name="switch_host">切换主机</string>
     <string name="machines">机器</string>
     <string name="machines_need_password">保存这台主机的密码后，才能列出它的 Herdr 保存的机器。</string>
     <string name="new_workspace">新建工作区</string>

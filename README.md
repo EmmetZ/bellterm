@@ -25,12 +25,15 @@ loader only supports from Android 10.
 
 ### Reaching hosts
 
+- **Switching hosts.** Tap the host at the top of the session drawer to see
+  all saved nodes. Choose one to switch sessions. The drawer stays open so
+  you can pick a workspace or agent on the new host.
 - **Jump hosts.** A node can name another node as its jump host, which can have
   its own, as `ssh -J a,b host` does. Every hop's host key is checked and
   trusted separately; the trust prompt names the hop.
 - **Herdr's saved machines.** When Herdr on a host has saved SSH machines
-  with `herdr machine add`, the session drawer lists them under **Machines**
-  with the host itself, as Herdr's own sidebar does. Tapping one opens its
+  with `herdr machine add`, the host picker also lists machines
+  you haven't opened yet under **Machines**. Tapping one opens its
   session, reached through the host: the host's own `ssh` signs in to the
   machine with its keys, configuration, and known hosts, so the machine needs
   nothing new from the phone. Each machine is saved as a node shown *via* its

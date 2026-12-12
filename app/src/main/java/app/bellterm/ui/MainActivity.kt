@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -116,9 +117,13 @@ class MainActivity : ComponentActivity() {
     private fun Root(app: BelltermApp, appDark: Boolean, terminalScheme: TerminalScheme) {
         var screen by rememberSaveable { mutableStateOf("nodes") }
         var askPasswords by rememberSaveable { mutableStateOf<String?>(null) }
+        var startWithDrawer by remember { mutableStateOf(false) }
         val connections by app.connections.collectAsState()
         opened.value?.let { (nodeId, _) ->
-            if (connections.containsKey(nodeId) && screen != "session:$nodeId") screen = "session:$nodeId"
+            if (connections.containsKey(nodeId) && screen != "session:$nodeId") {
+                startWithDrawer = false
+                screen = "session:$nodeId"
+            }
         }
         val session = screen.startsWith("session:")
         val barsDark = if (session) terminalScheme.dark else appDark
@@ -133,6 +138,13 @@ class MainActivity : ComponentActivity() {
         }
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+        // AnimatedContent creates a fresh drawer for each session. Carry over
+        // the drawer only for manual switches, including after a password prompt.
+        fun enterSession(nodeId: String) {
+            startWithDrawer = session
+            screen = "session:$nodeId"
+        }
+
         fun open(node: Node) {
             // A manual host switch supersedes the previous notification's destination.
             opened.value = null
@@ -145,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             app.connect(node, emptyMap())
-            screen = "session:${node.id}"
+            enterSession(node.id)
         }
 
         val navigation = object : NodesNavigation {
@@ -197,6 +209,7 @@ class MainActivity : ComponentActivity() {
                             connection = connection,
                             scheme = terminalScheme,
                             active = screen == target,
+                            initialDrawerOpen = startWithDrawer,
                             focusPane = opened.value?.takeIf { it.first == nodeId }?.second,
                             onPaneOpened = { pane -> if (opened.value == (nodeId to pane)) opened.value = null },
                             onLeave = {
@@ -222,7 +235,7 @@ class MainActivity : ComponentActivity() {
                     onConnect = { secrets, remember ->
                         askPasswords = null
                         app.connect(node, secrets, remember)
-                        screen = "session:$nodeId"
+                        enterSession(nodeId)
                     },
                     onDismiss = { askPasswords = null },
                 )

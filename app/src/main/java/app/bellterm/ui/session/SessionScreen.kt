@@ -133,6 +133,7 @@ fun SessionScreen(
     scheme: TerminalScheme,
     focusPane: String?,
     active: Boolean = true,
+    initialDrawerOpen: Boolean = false,
     onPaneOpened: (String) -> Unit = {},
     onLeave: () -> Unit,
     /** Opens another node's session, such as a machine from the drawer. */
@@ -145,7 +146,7 @@ fun SessionScreen(
     val view by connection.view.collectAsState()
     val frame by connection.frame.collectAsState()
     val authPrompt by connection.authPrompt.collectAsState()
-    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val drawer = rememberDrawerState(if (initialDrawerOpen) DrawerValue.Open else DrawerValue.Closed)
     var drawerWidth by remember { mutableIntStateOf(0) }
     val drawerVisible = drawer.isOpen || (drawerWidth > 0 && drawer.currentOffset > -drawerWidth + 0.5f)
     val scope = rememberCoroutineScope()
@@ -191,28 +192,16 @@ fun SessionScreen(
             withContext(Dispatchers.IO) { app.machines(host) }.onSuccess { listed = it }
         }
     }
-    // Listed machines, then ones saved before that this listing lacks, so a
-    // host that cannot list them now still offers the way back.
-    val machineRows = host?.let { h ->
-        val saved = savedNodes.filter { it.machine != null && it.jumpId == h.id }
-            .map { Machine(it.title, it.machine.orEmpty(), it.session) }
-        val machines = (listed.orEmpty() + saved).distinctBy { it.target to it.session }
-        if (machines.isEmpty()) {
-            emptyList()
-        } else {
-            listOf(MachineRow(h.id, h.title, h.destination, h.session, h.color, current = node.id == h.id)) +
-                machines.map { m ->
-                    MachineRow(
-                        key = "${m.target} ${m.session}",
-                        label = m.label,
-                        target = m.target,
-                        session = m.session,
-                        color = h.color,
-                        current = node.machine == m.target && node.session == m.session,
-                    )
-                }
-        }
-    }.orEmpty()
+    val hosts = remember(savedNodes, node) {
+        (savedNodes + node).distinctBy { it.id }
+            .sortedWith(compareBy<Node> { it.title.lowercase() }.thenBy { it.title }.thenBy { it.id })
+    }
+    val discovered = remember(hosts, host, listed) {
+        // A machine is only the same route under the same host and session.
+        val saved = hosts.filter { it.machine != null && it.jumpId == host?.id }
+            .map { it.machine to it.session }.toSet()
+        listed.orEmpty().distinctBy { it.target to it.session }.filterNot { (it.target to it.session) in saved }
+    }
 
     LaunchedEffect(typefaces, terminal) { typefaces?.let { terminal?.setTypefaces(it) } }
     LaunchedEffect(settings.fontSize, terminal) { terminal?.fontSizeSp = settings.fontSize }
@@ -278,13 +267,11 @@ fun SessionScreen(
                 onNewWorkspace = { connection.newWorkspace(workspace?.id); scope.launch { drawer.close() } },
                 onRenameWorkspace = { prompt = Prompt.RenameWorkspace(it.id, it.label) },
                 onCloseWorkspace = { prompt = Prompt.CloseWorkspace(it.id, it.label) },
-                machines = machineRows,
-                onMachine = { row ->
-                    scope.launch { drawer.close() }
-                    val h = host ?: return@SessionDrawer
-                    if (!row.current) {
-                        onOpen(if (row.key == h.id) h else app.nodes.machine(h, row.label, row.target, row.session))
-                    }
+                hosts = hosts,
+                onHost = onOpen,
+                machines = discovered,
+                onMachine = { machine ->
+                    host?.let { onOpen(app.nodes.machine(it, machine.label, machine.target, machine.session)) }
                 },
             )
         },

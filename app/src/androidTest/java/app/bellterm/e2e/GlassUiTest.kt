@@ -14,6 +14,8 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import app.bellterm.BelltermApp
 import app.bellterm.R
+import app.bellterm.data.AuthMethod
+import app.bellterm.data.Node
 import app.bellterm.data.ReleaseNotes
 import app.bellterm.data.ThemeMode
 import app.bellterm.ui.MainActivity
@@ -250,6 +252,49 @@ class GlassUiTest {
     }
 
     @Test
+    fun drawerSwitchesSavedHosts() {
+        // Missing jump hosts make the sessions fail locally, without needing an SSH server.
+        val first = Node(name = "e2e-alpha", address = "alpha.invalid", user = "dev", jumpId = "missing")
+        val second = Node(name = "e2e-beta", address = "beta.invalid", user = "dev", jumpId = "missing", session = "work")
+        val locked = Node(name = "e2e-locked", address = "locked.invalid", user = "dev", auth = AuthMethod.Password)
+        onMain { app.nodes.upsertAll(listOf(first, second, locked)) }
+        need(By.res("node:${first.title}")).click()
+        need(By.res("session:drawer")).click()
+        val picker = By.res("session:host_picker")
+        need(picker)
+        shot("drawer_before_switch")
+        val current = By.res("machine:${first.title}")
+        val other = By.res("machine:${second.title}")
+        need(picker).click()
+        need(current)
+        need(other)
+        shot("drawer_host_picker")
+        need(current).click()
+        assertTrue(device.wait(Until.gone(current), TIMEOUT))
+        need(picker).click()
+        need(By.res("machine:${locked.title}")).click()
+        need(By.text(string(R.string.passwords_title)))
+        need(By.text(string(android.R.string.cancel))).click()
+        need(By.text(first.destination))
+        need(picker).click()
+        need(current)
+        need(other).click()
+        assertTrue(device.wait(Until.gone(other), TIMEOUT))
+        need(picker)
+        need(By.text("${second.destination} · ${second.session}"))
+        shot("drawer_switched_host")
+        need(picker).click()
+        need(other)
+        device.waitForIdle()
+        device.pressBack()
+        assertTrue(device.wait(Until.gone(other), TIMEOUT))
+        need(picker)
+        device.pressBack()
+        assertTrue(device.wait(Until.gone(picker), TIMEOUT))
+        need(By.res("session:drawer"))
+    }
+
+    @Test
     fun t8_switchesToSavedMachine() {
         val args = InstrumentationRegistry.getArguments()
         val host = args.getString("host")
@@ -257,27 +302,33 @@ class GlassUiTest {
         assumeTrue("no host with a saved machine given; skipping", host != null && machine != null)
         connectHost(host!!)
 
-        // The drawer lists the host, then the machines its Herdr saved.
+        // The picker includes the machines saved by this host’s Herdr.
         need(By.res("session:drawer")).click()
         need(By.res("session:drawer_sheet"))
-        need(By.res("machine:$machine"), "the saved machine in the drawer", CONNECT_TIMEOUT)
+        shot("19_drawer_host")
+        need(By.res("session:host_picker")).click()
+        need(By.res("machine:$machine"), "the saved machine in the picker", CONNECT_TIMEOUT)
         need(By.res("machine:$HOST_NODE"))
         shot("19_drawer_machines")
 
         // Its session is the machine's server, reached through the host.
         need(By.res("machine:$machine")).click()
-        assertTrue(device.wait(Until.gone(By.res("session:drawer_sheet")), TIMEOUT))
-        need(By.res("session:state:Connected"), timeout = CONNECT_TIMEOUT)
-        need(By.res("session:drawer")).click()
-        need(By.res("session:drawer_sheet"))
+        assertTrue(device.wait(Until.gone(By.res("machine:$machine")), TIMEOUT))
+        need(By.res("session:host_picker"))
         need(By.text(machine!!))
+        need(By.res("session:state:Connected"), timeout = CONNECT_TIMEOUT)
         args.getString("machine_workspace")?.let { need(By.res("workspace:$it"), "the machine's own workspace", CONNECT_TIMEOUT) }
         shot("20_machine_drawer")
 
         // And back to the host from the machine's drawer.
+        need(By.res("session:host_picker")).click()
         need(By.res("machine:$HOST_NODE")).click()
-        assertTrue(device.wait(Until.gone(By.res("session:drawer_sheet")), TIMEOUT))
+        assertTrue(device.wait(Until.gone(By.res("machine:$HOST_NODE")), TIMEOUT))
+        need(By.res("session:host_picker"))
+        need(By.text(HOST_NODE))
         need(By.res("session:state:Connected"), timeout = CONNECT_TIMEOUT)
+        device.pressBack()
+        assertTrue(device.wait(Until.gone(By.res("session:drawer_sheet")), TIMEOUT))
         device.pressBack()
         need(By.res("node:$machine"))
         need(By.text(string(R.string.via_jump, HOST_NODE)))

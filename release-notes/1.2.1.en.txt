@@ -1,0 +1,1 @@
+Tap the host at the top of the terminal drawer to see all saved nodes and the current host’s Herdr machines. The drawer stays open after switching hosts so you can choose a workspace or agent.

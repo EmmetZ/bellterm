@@ -43,12 +43,14 @@ import app.bellterm.BelltermApp
 import app.bellterm.R
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
+import app.bellterm.core.Machine
 import app.bellterm.core.Tab
 import app.bellterm.data.Node
 import app.bellterm.data.ThemeMode
 import app.bellterm.ui.glass.AppSnackbarHost
 import app.bellterm.ui.glass.ToolbarAction
 import app.bellterm.ui.session.AgentStatusDot
+import app.bellterm.ui.session.SessionDrawer
 import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.session.SessionToolbar
 import app.bellterm.ui.theme.BelltermTheme
@@ -162,6 +164,32 @@ class SessionToolbarUiTest {
         compose.onNodeWithTag("tab:Tab 12").performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(app.bellterm.R.string.close_tab)).performClick()
         compose.runOnIdle { assertEquals("12", closed) }
+    }
+
+    @Test
+    fun hostPickerScrollsToDiscoveredMachinesOnANarrowScreen() {
+        val hosts = List(30) { Node(name = "Host $it", address = "host-$it.invalid", user = "dev") }
+        val machine = Machine("Build server", "builder", "work")
+        var selected: Machine? = null
+        compose.setContent {
+            BelltermTheme(dark = true) {
+                SessionDrawer(
+                    node = hosts.first(), view = null, state = Connection.State.Connecting,
+                    onWorkspace = {}, onAgent = {}, onNewWorkspace = {}, onRenameWorkspace = {}, onCloseWorkspace = {},
+                    hosts = hosts, onHost = { error("Unexpected host switch") },
+                    machines = listOf(machine), onMachine = { selected = it },
+                    modifier = Modifier.width(320.dp),
+                )
+            }
+        }
+        compose.onNodeWithTag("session:host_picker").performClick()
+        compose.onNodeWithTag("machine:Host 0").assertIsSelected().assertIsDisplayed()
+        val target = "machine:${machine.label}"
+        compose.onNodeWithTag("session:host_list").performScrollToNode(hasTestTag(target))
+        compose.onNodeWithTag(target).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(machine, selected) }
+        compose.onNodeWithTag("session:host_list").assertDoesNotExist()
+        compose.onNodeWithTag("session:host_picker").assertIsDisplayed()
     }
 
     @Test
