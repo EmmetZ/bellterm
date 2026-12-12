@@ -81,6 +81,15 @@ class NodeStore(context: Context) {
         return node
     }
 
+    /** A late result must not recreate a deleted node or overwrite edits. */
+    fun recordHostOs(connected: Node, os: String) {
+        val current = get(connected.id) ?: return
+        val detected = HostIcon.detected(os)
+        if (current.sameHost(connected) && current.detectedIcon != detected) {
+            upsert(current.copy(detectedIcon = detected))
+        }
+    }
+
     fun touch(node: Node) {
         get(node.id)?.let { upsert(it.copy(lastUsed = System.currentTimeMillis())) }
     }

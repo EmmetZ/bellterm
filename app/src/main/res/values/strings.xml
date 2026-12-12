@@ -5,9 +5,9 @@
     <string name="channel_agents">Agents</string>
     <string name="attached_to">Attached to %1$s</string>
     <string name="attached_detail">Herdr keeps running on the host after you disconnect</string>
-    <string name="attached_count">%1$d attached</string>
     <string name="attached_summary">Attached · workspaces: %1$d · agents: %2$d</string>
     <string name="disconnect">Disconnect</string>
+    <string name="connected">Connected</string>
     <string name="disconnected">Disconnected</string>
     <string name="connecting">Connecting…</string>
     <string name="connect">Connect</string>
@@ -65,6 +65,9 @@
     <string name="certificate">Certificate</string>
     <string name="import_ssh_config">Import SSH config</string>
     <string name="color_label">Colour</string>
+    <string name="host_icon">System icon</string>
+    <string name="icon_automatic">Automatic</string>
+    <string name="no_matching_icon">No matching icons</string>
     <string name="section_connection">Connection</string>
     <string name="section_sign_in">Sign in</string>
     <string name="section_route">Route</string>
@@ -247,10 +250,6 @@
     <plurals name="attached_hosts">
         <item quantity="one">Attached to %d node</item>
         <item quantity="other">Attached to %d nodes</item>
-    </plurals>
-    <plurals name="node_count">
-        <item quantity="one">%1$d node</item>
-        <item quantity="other">%1$d nodes</item>
     </plurals>
     <string name="extra_key_order">Extra-key order</string>
     <string name="extra_key_order_summary">Reorder the compact terminal key row</string>

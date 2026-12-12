@@ -25,9 +25,17 @@ loader only supports from Android 10.
 
 ### Reaching hosts
 
-- **Switching hosts.** Tap the host at the top of the session drawer to see
-  all saved nodes. Choose one to switch sessions. The drawer stays open so
-  you can pick a workspace or agent on the new host.
+- **Switching hosts.** Tap the host card at the top of the session drawer
+  to open a floating list. Workspaces and agents stay in place. The drawer
+  stays open when you choose another host.
+- **Host icons.** After connecting, Bellterm checks the target OS in the
+  background. On POSIX systems it runs `uname -s` and, for Linux, reads
+  the ID from `os-release`. This also works through a saved machine's relay.
+  The last detected icon is saved locally. Unrecognised distributions use
+  the Linux icon and nodes without a result show initials. Choose **Edit →
+  System icon** to override detection or return to **Automatic**. Saved
+  machines also allow changes to the name, group and colour without changing
+  the SSH route.
 - **Jump hosts.** A node can name another node as its jump host, which can have
   its own, as `ssh -J a,b host` does. Every hop's host key is checked and
   trusted separately; the trust prompt names the hop.

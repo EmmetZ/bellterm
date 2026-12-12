@@ -44,7 +44,9 @@ import app.bellterm.R
 import app.bellterm.core.AgentStatus
 import app.bellterm.core.Connection
 import app.bellterm.core.Machine
+import app.bellterm.core.ShellView
 import app.bellterm.core.Tab
+import app.bellterm.data.HostIcon
 import app.bellterm.data.Node
 import app.bellterm.data.ThemeMode
 import app.bellterm.ui.glass.AppSnackbarHost
@@ -164,6 +166,53 @@ class SessionToolbarUiTest {
         compose.onNodeWithTag("tab:Tab 12").performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(app.bellterm.R.string.close_tab)).performClick()
         compose.runOnIdle { assertEquals("12", closed) }
+    }
+
+    @Test
+    fun floatingHostPickerKeepsWorkspaceAndAgentPositions() {
+        val current = Node(name = "Dev Studio", address = "studio.local", user = "dev", session = "work", detectedIcon = HostIcon.Arch)
+        val hosts = listOf(
+            current,
+            Node(name = "Home Box", address = "home.local", user = "alex", color = 4, icon = HostIcon.Ubuntu),
+            Node(name = "CI Runner", address = "runner.local", user = "build", color = 3, detectedIcon = HostIcon.Debian),
+        )
+        val view = ShellView.parse(
+            """
+            {
+              "workspaces": [
+                {"id":"w1","number":1,"label":"bellterm","active_tab":"t","branch":"main","focused":true,"status":"working"},
+                {"id":"w2","number":2,"label":"dotfiles","active_tab":"t2","branch":"main","status":"idle"}
+              ],
+              "agents": [{"pane":"p","workspace":"w1","tab":"t","name":"Codex","status":"idle"}]
+            }
+            """.trimIndent(),
+        )
+        compose.setContent {
+            TerminalChromeTheme(TerminalSchemes.byId("bellterm-dark", dark = true)) {
+                SessionDrawer(
+                    node = current, view = view, state = Connection.State.Connected("test"),
+                    onWorkspace = {}, onAgent = {}, onNewWorkspace = {}, onRenameWorkspace = {}, onCloseWorkspace = {},
+                    hosts = hosts, onHost = {}, machines = listOf(Machine("ML Lab", "dev@gpu.local", "default")), onMachine = {},
+                )
+            }
+        }
+        fun positions() = listOf(
+            compose.onNodeWithTag("workspace:bellterm").fetchSemanticsNode().boundsInRoot,
+            compose.onNodeWithText("Codex").fetchSemanticsNode().boundsInRoot,
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(instrumentation)
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "theme-regressions").apply { mkdirs() }
+        val before = positions()
+        device.takeScreenshot(File(folder, "host-card.png"))
+        compose.onNodeWithTag("session:host_picker").performClick()
+        compose.onNodeWithTag("machine:Dev Studio").assertIsSelected()
+        compose.onNodeWithTag("machine:Home Box").assertIsDisplayed()
+        assertEquals(before, positions())
+        device.takeScreenshot(File(folder, "host-picker.png"))
+        device.pressBack()
+        compose.onNodeWithTag("session:host_list").assertDoesNotExist()
+        assertEquals(before, positions())
     }
 
     @Test

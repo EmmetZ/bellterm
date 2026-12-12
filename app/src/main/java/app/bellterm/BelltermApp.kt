@@ -115,7 +115,11 @@ class BelltermApp : Application() {
     fun connect(node: Node, passwords: Map<String, String>, remember: Boolean = false): Connection {
         _connections.value[node.id]?.takeIf { it.isOpen }?.let { return it }
         _connections.value[node.id]?.close()
-        val connection = Connection(node)
+        val connection = Connection(node) { source, os ->
+            scope.launch {
+                if (_connections.value[node.id] === source) nodes.recordHostOs(node, os)
+            }
+        }
         _connections.value = _connections.value + (node.id to connection)
         nodes.touch(node)
         scope.launch(Dispatchers.IO) {

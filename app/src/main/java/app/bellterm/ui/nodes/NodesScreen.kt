@@ -57,7 +57,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -119,17 +118,10 @@ fun NodesScreen(app: BelltermApp, navigation: NodesNavigation) {
         .sortedWith(compareBy<Node> { it.title.lowercase() }.thenBy { it.title }.thenBy { it.id })
     val groups = shown.groupBy { it.group.trim() }
         .toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() }.thenBy { it })
-    val attached = connections.values.count { it.isOpen }
 
     GlassScreen(
         title = stringResource(R.string.app_name),
-        subtitle = if (nodes.isEmpty()) null else pluralStringResource(R.plurals.node_count, nodes.size, nodes.size),
         large = true,
-        titleAccessory = if (attached > 0) {
-            { Pill(stringResource(R.string.attached_count, attached), AgentStatus.Done.color(), dot = true) }
-        } else {
-            null
-        },
         actions = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (nodes.isNotEmpty()) {
@@ -316,7 +308,7 @@ private fun NodeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                NodeAvatar(node.title, node.color, size = 42.dp)
+                NodeAvatar(node.title, node.color, size = 42.dp, icon = node.displayIcon)
                 if (state is Connection.State.Connected) {
                     Box(
                         Modifier
@@ -377,9 +369,8 @@ private fun NodeCard(
                 }
                 GlassMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     AppMenuItem(stringResource(R.string.connect), Icons.Default.PlayArrow) { menu = false; onOpen() }
-                    // A saved machine is defined by its host's Herdr, not here.
+                    AppMenuItem(stringResource(R.string.edit), Icons.Default.Edit) { menu = false; onEdit() }
                     if (node.machine == null) {
-                        AppMenuItem(stringResource(R.string.edit), Icons.Default.Edit) { menu = false; onEdit() }
                         AppMenuItem(stringResource(R.string.duplicate), Icons.Default.Add) { menu = false; onDuplicate() }
                     }
                     if (connection != null) {

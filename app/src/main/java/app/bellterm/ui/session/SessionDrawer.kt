@@ -2,11 +2,9 @@ package app.bellterm.ui.session
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -43,12 +38,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -61,10 +53,8 @@ import app.bellterm.core.Machine
 import app.bellterm.core.ShellView
 import app.bellterm.core.Workspace
 import app.bellterm.data.Node
-import app.bellterm.ui.components.NodeAvatar
-import app.bellterm.ui.glass.GlassMenu
 import app.bellterm.ui.glass.AppMenuItem
-import app.bellterm.ui.theme.color
+import app.bellterm.ui.glass.GlassMenu
 
 /**
  * Herdr's sidebar as a navigation drawer: every workspace with its branch and
@@ -94,76 +84,9 @@ fun SessionDrawer(
         drawerTonalElevation = 0.dp,
         modifier = modifier.testTag("session:drawer_sheet"),
     ) {
-        var expanded by remember(node.id) { mutableStateOf(false) }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .testTag("session:host_picker")
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.switch_host)) { expanded = !expanded }
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                NodeAvatar(node.title, node.color, size = 32.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(node.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        hostDetail(node.destination, node.session),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val connectionLabel = when (state) {
-                        is Connection.State.Connected -> stringResource(R.string.attached_summary, view?.workspaces?.size ?: 0, view?.agents?.size ?: 0)
-                        is Connection.State.Connecting -> stringResource(R.string.connecting)
-                        is Connection.State.SettingUp -> stringResource(R.string.herdr_setup_pill)
-                        else -> stringResource(R.string.disconnected)
-                    }
-                    Text(
-                        connectionLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = state.color(),
-                    )
-                }
-                Icon(
-                    if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            GlassMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                // Include the menu's shadow inside the drawer on both sides.
-                offset = DpOffset(16.dp, 4.dp),
-                modifier = Modifier.width(maxWidth - 32.dp).heightIn(max = maxHeight * 0.65f)
-                    .testTag("session:host_list")
-                    .semantics { testTagsAsResourceId = true },
-            ) {
-                hosts.forEach { host ->
-                    val current = host.id == node.id
-                    HostRow(host.title, host.destination, host.session, host.color, current) {
-                        expanded = false
-                        if (!current) onHost(host)
-                    }
-                }
-                if (machines.isNotEmpty()) {
-                    SectionLabel(stringResource(R.string.machines))
-                    machines.forEach { machine ->
-                        HostRow(machine.label, machine.target, machine.session, node.color, current = false) {
-                            expanded = false
-                            onMachine(machine)
-                        }
-                    }
-                }
-            }
-        }
-        LazyColumn(Modifier.padding(horizontal = 8.dp)) {
-            item { SectionLabel(stringResource(R.string.workspaces)) }
+        HostPicker(node, state, hosts, onHost, machines, onMachine)
+        LazyColumn(Modifier.padding(horizontal = 12.dp)) {
+            item { SectionLabel(stringResource(R.string.workspaces), view?.workspaces?.size) }
             items(view?.workspaces.orEmpty(), key = { "w" + it.id }) { workspace ->
                 val status = workspace.status.label()
                 DrawerRow(
@@ -197,7 +120,7 @@ fun SessionDrawer(
             }
             val agents = view?.agents.orEmpty()
             if (agents.isNotEmpty()) {
-                item { SectionLabel(stringResource(R.string.agents)) }
+                item { SectionLabel(stringResource(R.string.agents), agents.size) }
                 items(agents, key = { "a" + it.pane }) { agent ->
                     val workspace = view?.workspaces?.firstOrNull { it.id == agent.workspace }
                     DrawerRow(
@@ -213,21 +136,6 @@ fun SessionDrawer(
             item { Spacer(Modifier.size(8.dp)) }
         }
     }
-}
-
-private fun hostDetail(target: String, session: String) =
-    if (session == "default") target else "$target · $session"
-
-@Composable
-private fun HostRow(label: String, target: String, session: String, color: Int, current: Boolean, onClick: () -> Unit) {
-    DrawerRow(
-        selected = current,
-        onClick = onClick,
-        leading = { NodeAvatar(label, color, size = 24.dp) },
-        title = label,
-        detail = hostDetail(target, session),
-        modifier = Modifier.testTag("machine:$label"),
-    )
 }
 
 @Composable
@@ -266,7 +174,7 @@ private fun DrawerRow(
                     },
                     onLongClickLabel = menu?.let { stringResource(R.string.more) },
                 )
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -311,12 +219,12 @@ private fun workspaceDetail(workspace: Workspace): String? {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String, count: Int? = null) {
     Text(
-        text,
+        if (count == null) text else "$text · $count",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 2.dp),
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 2.dp),
     )
 }
 

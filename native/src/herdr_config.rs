@@ -11,7 +11,7 @@ use crate::{
     ssh::{Collect, Remote},
 };
 use herdr_client::{HERDR_CANDIDATES, shell_quote};
-use std::{sync::atomic::AtomicBool, thread, time::Duration};
+use std::{sync::atomic::AtomicBool, time::Duration};
 use toml_edit::{DocumentMut, Item, table, value};
 
 /// Where Herdr reads its config, as it resolves the path itself.
@@ -24,22 +24,8 @@ const COMMENT: &str = "# Set by Bellterm: a scrollbar column that comes and goes
 const LIMIT: usize = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Check and fix the config in the background, over `remote`'s connection.
-pub fn spawn(remote: Remote, session: String) {
-    let spawned = thread::Builder::new()
-        .name("bellterm-herdr-config".into())
-        .spawn(move || match ensure(&remote, &session) {
-            Ok(true) => tracing::info!("turned off Herdr pane scrollbars"),
-            Ok(false) => {}
-            Err(error) => tracing::warn!(%error, "could not check Herdr's config"),
-        });
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "could not start the Herdr config check");
-    }
-}
-
 /// Whether the config was changed.
-fn ensure(remote: &Remote, session: &str) -> Result<bool> {
+pub(crate) fn ensure(remote: &Remote, session: &str) -> Result<bool> {
     let never = AtomicBool::new(false);
     let collect = Collect {
         timeout: TIMEOUT,

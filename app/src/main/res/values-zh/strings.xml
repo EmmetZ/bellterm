@@ -4,9 +4,9 @@
     <string name="channel_agents">代理</string>
     <string name="attached_to">已附着到 %1$s</string>
     <string name="attached_detail">断开后 Herdr 仍在主机上继续运行</string>
-    <string name="attached_count">%1$d 个已附着</string>
     <string name="attached_summary">已附着 · 工作区 %1$d · 代理 %2$d</string>
     <string name="disconnect">断开连接</string>
+    <string name="connected">已连接</string>
     <string name="disconnected">已断开</string>
     <string name="connecting">正在连接…</string>
     <string name="connect">连接</string>
@@ -64,6 +64,9 @@
     <string name="certificate">证书</string>
     <string name="import_ssh_config">导入 SSH 配置</string>
     <string name="color_label">颜色</string>
+    <string name="host_icon">系统图标</string>
+    <string name="icon_automatic">自动识别</string>
+    <string name="no_matching_icon">没有匹配的图标</string>
     <string name="section_connection">连接</string>
     <string name="section_sign_in">登录</string>
     <string name="section_route">路由</string>
@@ -240,9 +243,6 @@
     <string name="join_discord">加入 Discord</string>
     <plurals name="attached_hosts">
         <item quantity="other">已附着到 %d 个节点</item>
-    </plurals>
-    <plurals name="node_count">
-        <item quantity="other">%1$d 个节点</item>
     </plurals>
     <string name="extra_key_order">附加按键顺序</string>
     <string name="extra_key_order_summary">调整终端底部紧凑按键栏的顺序</string>

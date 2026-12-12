@@ -196,6 +196,7 @@ fun SessionScreen(
         (savedNodes + node).distinctBy { it.id }
             .sortedWith(compareBy<Node> { it.title.lowercase() }.thenBy { it.title }.thenBy { it.id })
     }
+    val displayedNode = hosts.first { it.id == node.id }
     val discovered = remember(hosts, host, listed) {
         // A machine is only the same route under the same host and session.
         val saved = hosts.filter { it.machine != null && it.jumpId == host?.id }
@@ -259,7 +260,7 @@ fun SessionScreen(
         drawerContent = {
             SessionDrawer(
                 modifier = Modifier.onSizeChanged { drawerWidth = it.width },
-                node = node,
+                node = displayedNode,
                 view = view,
                 state = state,
                 onWorkspace = { connection.focusWorkspace(it.id); scope.launch { drawer.close() } },
@@ -279,7 +280,7 @@ fun SessionScreen(
         Column(Modifier.fillMaxSize().background(colors.background).imePadding()) {
             Column(Modifier.background(colors.surface).keepHorizontalGestures().statusBarsPadding()) {
                 SessionToolbar(
-                    title = workspace?.label ?: node.title,
+                    title = workspace?.label ?: displayedNode.title,
                     state = state,
                     tabs = tabs,
                     selectedId = tab?.id,

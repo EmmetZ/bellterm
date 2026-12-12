@@ -32,12 +32,19 @@ data class Node(
     val lastUsed: Long = 0,
     /** The SSH target the jump host's Herdr saved this machine under. */
     val machine: String? = null,
+    /** Null uses the last icon detected on this route, then falls back to initials. */
+    val icon: HostIcon? = null,
+    val detectedIcon: HostIcon? = null,
 ) {
+    val displayIcon: HostIcon? get() = icon ?: detectedIcon
     val title: String get() = name.ifBlank { address }
     val destination: String get() = machine ?: if (port == 22) "$user@$address" else "$user@$address:$port"
 
     /** How the known-hosts list names this server, as the SSH layer does. */
     val hostKeyName: String get() = "$address:$port"
+
+    fun sameHost(other: Node) = address == other.address && port == other.port && user == other.user &&
+        jumpId == other.jumpId && machine == other.machine
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -54,6 +61,8 @@ data class Node(
         .put("keepalive", keepAlive)
         .put("last_used", lastUsed)
         .put("machine", machine)
+        .put("icon", icon?.id)
+        .put("detected_icon", detectedIcon?.id)
 
     companion object {
         fun fromJson(o: JSONObject) = Node(
@@ -70,6 +79,8 @@ data class Node(
             color = o.optInt("color"),
             keepAlive = o.optInt("keepalive", 15),
             lastUsed = o.optLong("last_used"),
+            icon = HostIcon.fromId(o.optString("icon")),
+            detectedIcon = HostIcon.fromId(o.optString("detected_icon")),
             machine = o.optString("machine").takeUnless { o.isNull("machine") || it.isEmpty() },
         )
 

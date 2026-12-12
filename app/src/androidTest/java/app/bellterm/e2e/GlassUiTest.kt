@@ -15,6 +15,7 @@ import androidx.test.uiautomator.Until
 import app.bellterm.BelltermApp
 import app.bellterm.R
 import app.bellterm.data.AuthMethod
+import app.bellterm.data.HostIcon
 import app.bellterm.data.Node
 import app.bellterm.data.ReleaseNotes
 import app.bellterm.data.ThemeMode
@@ -119,6 +120,38 @@ class GlassUiTest {
 
         deleteNode(RENAMED)
         assertTrue(device.wait(Until.gone(By.res("node:$RENAMED")), TIMEOUT))
+    }
+
+    @Test
+    fun editSavedMachineAppearance() {
+        val host = Node(name = HOST_NODE, address = "host.invalid", user = "dev", detectedIcon = HostIcon.Debian)
+        val machine = onMain {
+            app.nodes.upsert(host)
+            val node = app.nodes.machine(host, "e2e-build", "dev@build.invalid", "work")
+            app.nodes.recordHostOs(node, "arch")
+            app.nodes.get(node.id)!!
+        }
+        need(By.res("node_more:e2e-build")).click()
+        need(By.text(string(R.string.edit)))
+        assertFalse(device.hasObject(By.text(string(R.string.duplicate))))
+        need(By.text(string(R.string.edit))).click()
+        need(By.res("node_color:3")).click()
+        need(By.text(string(R.string.host_icon))).click()
+        need(By.res("icon_search"))
+        shot("machine_icons")
+        type("icon_search", "ubun")
+        need(By.text("Ubuntu")).click()
+        type("field:name", RENAMED)
+        assertFalse(device.hasObject(By.res("field:user")))
+        shot("machine_edit")
+        need(By.res("save")).click()
+        need(By.res("node:$RENAMED"))
+        val saved = machine.copy(color = 3, name = RENAMED, icon = HostIcon.Ubuntu)
+        assertEquals(saved, app.nodes.get(machine.id))
+        onMain { app.nodes.recordHostOs(machine, "fedora") }
+        assertEquals(HostIcon.Ubuntu, app.nodes.get(machine.id)?.displayIcon)
+        need(By.text(string(R.string.via_jump, HOST_NODE)))
+        shot("machine_saved")
     }
 
     @Test
@@ -306,6 +339,7 @@ class GlassUiTest {
         need(By.res("session:drawer")).click()
         need(By.res("session:drawer_sheet"))
         shot("19_drawer_host")
+        need(By.res("session:host_picker").enabled(true), "machine discovery", CONNECT_TIMEOUT)
         need(By.res("session:host_picker")).click()
         need(By.res("machine:$machine"), "the saved machine in the picker", CONNECT_TIMEOUT)
         need(By.res("machine:$HOST_NODE"))

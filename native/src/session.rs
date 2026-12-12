@@ -51,6 +51,7 @@ pub enum UiEvent {
     Connected {
         server_version: String,
     },
+    HostOs(String),
     /// A new shell view is waiting in the mailbox.
     Snapshot,
     /// A new frame is waiting in the mailbox.
@@ -180,6 +181,7 @@ impl UiEvent {
             Self::Connected { server_version } => {
                 json!({"type": "connected", "server_version": server_version})
             }
+            Self::HostOs(os) => json!({"type": "host_os", "id": os}),
             Self::Snapshot => json!({"type": "snapshot"}),
             Self::Frame => json!({"type": "frame"}),
             Self::Response {
@@ -367,6 +369,7 @@ impl Session {
             theme,
         } = config;
         let connector_shared = shared.clone();
+        let os_events = shared.clone();
         let prompter: Arc<dyn Prompter> = shared.clone();
         // The connector, not the target, decides how to reach the daemon;
         // the socket path is never opened.
@@ -374,7 +377,9 @@ impl Session {
             ConnectTarget::Socket(PathBuf::from("ssh")),
             options,
             true,
-            move |_, stop| match ssh::open(route, Some(prompter), stop) {
+            move |_, stop| match ssh::open(route, Some(prompter), stop, move |os| {
+                os_events.emit(UiEvent::HostOs(os))
+            }) {
                 Ok(stream) => Ok(Transport::Remote(stream)),
                 Err(error) => {
                     if let Some(mismatch) = connector_mismatch(&error) {

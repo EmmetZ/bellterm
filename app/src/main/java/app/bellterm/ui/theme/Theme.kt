@@ -152,7 +152,7 @@ internal fun terminalChromeColorScheme(scheme: TerminalScheme): ColorScheme {
 }
 
 /** Low-contrast terminal palettes still need readable labels on Android controls. */
-private fun Color.readableOn(background: Color): Color {
+internal fun Color.readableOn(background: Color): Color {
     val surface = background.luminance() + 0.05f
     fun contrast(color: Color): Float {
         val text = color.luminance() + 0.05f

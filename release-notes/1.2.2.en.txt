@@ -1,0 +1,2 @@
+Switch hosts from a floating list without moving workspaces or agents. The home header is simpler. Edit the name, group, icon and colour of machines reached through another host.
+Bellterm detects the OS and Linux distribution after connecting. Search for an icon in the node editor to override it, or switch back to automatic detection.

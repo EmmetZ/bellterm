@@ -13,7 +13,7 @@ import java.io.IOException
  * publishes the latest frame and shell view as state; the UI renders whatever
  * is current, so it never falls behind the daemon.
  */
-class Connection(val node: Node) {
+class Connection(val node: Node, private val onHostOs: (Connection, String) -> Unit = { _, _ -> }) {
     sealed interface State {
         data object Connecting : State
         data class Connected(val serverVersion: String) : State
@@ -148,6 +148,7 @@ class Connection(val node: Node) {
                     _authPrompt.value = null
                     _state.value = State.Connected(event.optString("server_version"))
                 }
+                "host_os" -> onHostOs(this, event.getString("id"))
                 "auth_prompt" -> _authPrompt.value = AuthPrompt.parse(event)
                 "notification" -> onNotification(AgentNotification.parse(event))
                 "clipboard" -> _events.tryEmit(Event.Clipboard(event.optString("text")))

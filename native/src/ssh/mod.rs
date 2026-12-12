@@ -80,6 +80,7 @@ pub fn open(
     route: Route,
     prompter: Option<Arc<dyn Prompter>>,
     stop: &AtomicBool,
+    report_os: impl FnOnce(String) + Send + 'static,
 ) -> Result<Stream> {
     let session = route.session.clone();
     let posix = remote_bridge_command(&session)?;
@@ -88,7 +89,22 @@ pub fn open(
     match remote.bridge(posix, stop, answer_remote_bridge) {
         Err(Error::Client(herdr_client::Error::SshClosed)) => {}
         Ok(stream) => {
-            herdr_config::spawn(remote, session);
+            // Neither background check should delay the terminal becoming usable.
+            let spawned = thread::Builder::new()
+                .name("bellterm-host-info".into())
+                .spawn(move || {
+                    if let Some(os) = crate::host_os::detect(&remote) {
+                        report_os(os);
+                    }
+                    match herdr_config::ensure(&remote, &session) {
+                        Ok(true) => tracing::info!("turned off Herdr pane scrollbars"),
+                        Ok(false) => {}
+                        Err(error) => tracing::warn!(%error, "could not check Herdr's config"),
+                    }
+                });
+            if let Err(error) = spawned {
+                tracing::warn!(%error, "could not start host checks");
+            }
             return Ok(stream);
         }
         result => return result,
@@ -106,7 +122,11 @@ pub fn open(
     )?;
     match windows_bridge_command(&probe.tail, &session) {
         None => Err(herdr_client::Error::SshClosed.into()),
-        Some(command) => remote.bridge(command?, stop, answer_windows_bridge),
+        Some(command) => {
+            let stream = remote.bridge(command?, stop, answer_windows_bridge)?;
+            report_os("windows".into());
+            Ok(stream)
+        }
     }
 }
 

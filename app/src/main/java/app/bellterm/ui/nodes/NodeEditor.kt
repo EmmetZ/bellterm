@@ -67,24 +67,33 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
     var jumpId by rememberSaveable { mutableStateOf(initial?.jumpId) }
     var group by rememberSaveable { mutableStateOf(initial?.group ?: "") }
     var color by rememberSaveable { mutableStateOf(initial?.color ?: nodes.size % 8) }
+    var icon by rememberSaveable { mutableStateOf(initial?.icon) }
     var keepAlive by rememberSaveable { mutableStateOf((initial?.keepAlive ?: 15).toString()) }
     // Blank keeps whatever is saved; the saved password itself is never shown.
     var password by rememberSaveable { mutableStateOf("") }
     var forgetPassword by rememberSaveable { mutableStateOf(false) }
-    val hasSaved = initial?.let { app.keychain.hasPassword(it.id) } == true && !forgetPassword
+    val machine = initial?.takeIf { it.machine != null }
+    val hasSaved = machine == null && initial?.let { app.keychain.hasPassword(it.id) } == true && !forgetPassword
 
     val portValue = port.toIntOrNull()?.takeIf { it in 1..65535 }
     val keepAliveValue = keepAlive.toIntOrNull()?.takeIf { it in 0..3600 }
     val selectedIdentity = identities.firstOrNull { it.id == (identityId ?: Keychain.DEVICE) }
-    // A saved machine authenticates through its host's SSH, not this node's key.
-    val validIdentity = initial?.machine != null || auth != AuthMethod.Key || selectedIdentity != null
-    val valid = Node.validAddress(address) && Node.validUser(user) && portValue != null &&
+    val validIdentity = auth != AuthMethod.Key || selectedIdentity != null
+    val valid = machine != null || Node.validAddress(address) && Node.validUser(user) && portValue != null &&
         Node.validSession(session) && keepAliveValue != null && validIdentity
     val candidates = app.nodes.jumpCandidates(initial)
 
     fun save() {
-        val saved = (initial ?: Node(name = "", address = "", user = "")).copy(
-            name = name.trim(),
+        // A Herdr machine owns no SSH credentials or route settings on this device.
+        val base = (initial ?: Node(name = "", address = "", user = "")).copy(
+            name = name.trim(), group = group.trim(), color = color, icon = icon,
+        )
+        if (machine != null) {
+            app.nodes.upsert(base)
+            onDone()
+            return
+        }
+        val saved = base.copy(
             address = address.trim(),
             port = portValue ?: 22,
             user = user.trim(),
@@ -92,11 +101,9 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
             auth = auth,
             identityId = identityId.takeIf { auth == AuthMethod.Key },
             jumpId = jumpId,
-            group = group.trim(),
-            color = color,
             keepAlive = keepAliveValue ?: 15,
         )
-        app.nodes.upsert(saved)
+        app.nodes.upsert(if (saved.sameHost(base)) saved else saved.copy(detectedIcon = null))
         val secret = password.takeIf { auth == AuthMethod.Password && it.isNotEmpty() }
         val forget = auth != AuthMethod.Password || forgetPassword
         app.scope.launch(Dispatchers.IO) {
@@ -136,14 +143,28 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NodeAvatar(name.ifBlank { address.ifBlank { "?" } }, color, size = 64.dp)
+                    NodeAvatar(name.ifBlank { address.ifBlank { "?" } }, color, size = 64.dp, icon = icon ?: initial?.detectedIcon)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.color_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ColorPicker(color) { color = it }
                     }
                 }
+                IconPicker(icon, initial?.detectedIcon, color, name.ifBlank { address }) { icon = it }
             }
 
+            val groups = nodes.map { it.group.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+            if (machine != null) {
+                SectionHeader(stringResource(R.string.section_connection))
+                Fields {
+                    Text(machine.destination, style = MaterialTheme.typography.bodyMedium)
+                    nodes.firstOrNull { it.id == machine.jumpId }?.let {
+                        Hint(stringResource(R.string.via_jump, it.title))
+                    }
+                    AppTextField(name, { name = it }, label = { Text(stringResource(R.string.node_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("field:name"))
+                    GroupField(group, groups) { group = it }
+                }
+                return@Column
+            }
             SectionHeader(stringResource(R.string.section_connection))
             Fields {
                 AppTextField(name, { name = it }, label = { Text(stringResource(R.string.node_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("field:name"))
@@ -233,11 +254,7 @@ fun NodeEditor(app: BelltermApp, initial: Node?, onDone: () -> Unit) {
 
             SectionHeader(stringResource(R.string.section_more))
             Fields {
-                GroupField(
-                    group,
-                    groups = nodes.map { it.group.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() },
-                    onChange = { group = it },
-                )
+                GroupField(group, groups) { group = it }
                 AppTextField(
                     keepAlive, { keepAlive = it.filter(Char::isDigit).take(4) },
                     label = { Text(stringResource(R.string.keepalive)) },

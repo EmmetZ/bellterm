@@ -128,9 +128,12 @@ class FontManager(private val context: Context) {
         _changes.value++
     }
 
+    private val symbolFace by lazy { asset(FontCatalog.SYMBOLS_ASSET) }
+
+    suspend fun symbols(): Typeface = withContext(Dispatchers.IO) { symbolFace }
+
     /** Loads [id], falling back to the bundled default for anything missing. */
     suspend fun typefaces(id: String): TerminalTypefaces = withContext(Dispatchers.IO) {
-        val symbols = asset(FontCatalog.SYMBOLS_ASSET)
         val default = FontCatalog.fonts.first()
         val regular: Typeface
         var faces = mutableMapOf<FontStyle, Typeface>()
@@ -156,7 +159,7 @@ class FontManager(private val context: Context) {
             bold = faces[FontStyle.Bold] ?: Typeface.create(regular, Typeface.BOLD),
             italic = faces[FontStyle.Italic] ?: Typeface.create(regular, Typeface.ITALIC),
             boldItalic = faces[FontStyle.BoldItalic] ?: Typeface.create(faces[FontStyle.Bold] ?: regular, Typeface.BOLD_ITALIC),
-            symbols = symbols,
+            symbols = symbolFace,
         )
     }
 

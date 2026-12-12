@@ -109,10 +109,8 @@ import kotlinx.coroutines.launch
 fun GlassScreen(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     large: Boolean = false,
-    titleAccessory: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
@@ -137,10 +135,8 @@ fun GlassScreen(
         }
         GlassTopBar(
             title = title,
-            subtitle = subtitle,
             onBack = onBack,
             large = large,
-            titleAccessory = titleAccessory,
             actions = actions,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -248,10 +244,8 @@ fun AppSnackbarHost(
 @Composable
 private fun GlassTopBar(
     title: String,
-    subtitle: String?,
     onBack: (() -> Unit)?,
     large: Boolean,
-    titleAccessory: (@Composable () -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier,
 ) {
@@ -267,30 +261,14 @@ private fun GlassTopBar(
         onBack?.let {
             ToolbarAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = it, modifier = Modifier.testTag("back"))
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null || titleAccessory != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    subtitle?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                    titleAccessory?.invoke()
-                }
-            }
-        }
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }

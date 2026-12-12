@@ -8,6 +8,7 @@ pub mod config;
 mod error;
 mod herdr_config;
 pub mod herdr_setup;
+mod host_os;
 pub mod input;
 mod jni_api;
 pub mod keys;
