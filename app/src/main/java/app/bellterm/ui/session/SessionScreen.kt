@@ -222,7 +222,13 @@ fun SessionScreen(
                 is Connection.Event.Clipboard -> context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Bellterm", event.text))
                 is Connection.Event.Bell -> if (vibrateOnBell) terminal?.performHapticFeedback(BellHaptic)
-                is Connection.Event.Problem -> launch { snackbar.showSnackbar(event.message) }
+                is Connection.Event.Problem -> launch {
+                    val message = event.message.ifBlank {
+                        event.method?.let { context.getString(R.string.method_failed, it) }
+                            ?: context.getString(R.string.request_failed)
+                    }
+                    snackbar.showSnackbar(message)
+                }
             }
         }
     }
@@ -596,7 +602,9 @@ private fun StateCard(
                 IconBadge(icon, modifier = Modifier.size(44.dp), color = tone, background = colors.surfaceContainerHighest)
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (body.isNotBlank()) {
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (state is Connection.State.SettingUp) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().testTag("session:setup_progress"), color = colors.primary)
                 AppButton(stringResource(R.string.nodes), onClick = onLeave, modifier = Modifier.fillMaxWidth())

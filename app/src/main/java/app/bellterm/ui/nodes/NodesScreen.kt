@@ -356,7 +356,8 @@ private fun NodeCard(
                             else -> Pill(stringResource(R.string.disconnected), MaterialTheme.colorScheme.error, dot = true)
                         }
                         view?.agents?.filter { it.status == AgentStatus.Blocked }?.take(2)?.forEach {
-                            Pill(stringResource(R.string.needs_input_named, it.displayName), AgentStatus.Blocked.color(), dot = true)
+                            val name = it.displayName ?: stringResource(R.string.agent)
+                            Pill(stringResource(R.string.needs_input_named, name), AgentStatus.Blocked.color(), dot = true)
                         }
                         jump?.let { Pill(stringResource(R.string.via_jump, it.title), NodeColors.of(it.color)) }
                         if (hasCertificate) Pill(stringResource(R.string.certificate), MaterialTheme.colorScheme.secondary)

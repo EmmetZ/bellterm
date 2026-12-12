@@ -62,7 +62,7 @@ data class Agent(
     val status: AgentStatus,
     val focused: Boolean,
 ) {
-    val displayName: String get() = name ?: agent ?: "agent"
+    val displayName: String? get() = name?.takeIf { it.isNotBlank() } ?: agent?.takeIf { it.isNotBlank() }
 }
 
 /** The daemon's workspaces, tabs, panes, and agents (see `view.rs`). */

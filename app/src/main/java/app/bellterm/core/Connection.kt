@@ -17,12 +17,12 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
     sealed interface State {
         data object Connecting : State
         data class Connected(val serverVersion: String) : State
-        data class Disconnected(val reason: String) : State
+        data class Disconnected(val reason: String = "") : State
         /** [host] is `address:port` of the hop whose key is not trusted, [hop] its place in the route. */
         data class UntrustedHostKey(val hop: Int, val host: String, val fingerprint: String, val changed: Boolean) : State
         /** Hop number [hop] of the route, [host] as `address:port`, refused its key or password. */
         data class AuthRejected(val hop: Int, val host: String) : State
-        /** The route could not be built, such as a password left unanswered. */
+        /** The route could not be built or the connection could not be started. */
         data class Failed(val reason: String) : State
         /** The host closed the bridge before any Herdr answered: none is installed, or none works. */
         data object HerdrMissing : State
@@ -77,7 +77,7 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
 
     sealed interface Event {
         data class Clipboard(val text: String) : Event
-        data class Problem(val message: String) : Event
+        data class Problem(val message: String, val method: String? = null) : Event
         data object Bell : Event
     }
 
@@ -113,7 +113,7 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
         val session = try {
             Native.connect(configJson)
         } catch (e: IOException) {
-            _state.value = State.Disconnected(e.message ?: "Could not connect")
+            fail(e.message.orEmpty())
             return
         }
         id = session
@@ -177,7 +177,7 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
                 }
                 "disconnected", "closed" -> {
                     if (_state.value !is State.Incompatible) {
-                        _state.value = State.Disconnected(event.optString("reason").ifBlank { "Disconnected" })
+                        _state.value = State.Disconnected(event.optString("reason"))
                     }
                     finish(session)
                     return
@@ -202,7 +202,7 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
         id = 0
         if (session != 0L) Native.disconnect(session)
         if (_state.value is State.Connecting || _state.value is State.Connected) {
-            _state.value = State.Disconnected("Disconnected")
+            _state.value = State.Disconnected()
         }
     }
 
@@ -256,7 +256,7 @@ class Connection(val node: Node, private val onHostOs: (Connection, String) -> U
         try {
             Native.request(session, method, params.toString())
         } catch (e: IOException) {
-            _events.tryEmit(Event.Problem(e.message ?: "$method failed"))
+            _events.tryEmit(Event.Problem(e.message.orEmpty(), method))
         }
     }
 

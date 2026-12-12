@@ -162,7 +162,8 @@ fun SettingsScreen(app: BelltermApp, onBack: () -> Unit) {
 
             item { SectionHeader(stringResource(R.string.section_font)) }
             item {
-                val choices = remember(fontChanges) { app.fonts.choices() }
+                val systemName = stringResource(R.string.font_system)
+                val choices = remember(fontChanges, systemName) { app.fonts.choices(systemName) }
                 AppGroup {
                     choices.forEachIndexed { index, choice ->
                         if (index > 0) AppDivider()

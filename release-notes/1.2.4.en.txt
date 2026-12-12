@@ -1,0 +1,2 @@
+Clearer Simplified Chinese labels for connections and agents, with updated guidance for SSH sign-in, keys and session controls.
+Connection notifications now count only connected nodes, show failed attempts and label the action for multiple nodes as “Disconnect all”.

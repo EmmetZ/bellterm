@@ -4,15 +4,20 @@
     <string name="channel_connection">Attached sessions</string>
     <string name="channel_agents">Agents</string>
     <string name="attached_to">Attached to %1$s</string>
+    <string name="connection_count">Attached to %2$d of %1$d nodes</string>
+    <string name="host_key_pending">Check the host key fingerprint</string>
     <string name="attached_detail">Herdr keeps running on the host after you disconnect</string>
     <string name="attached_summary">Attached · workspaces: %1$d · agents: %2$d</string>
     <string name="disconnect">Disconnect</string>
+    <string name="disconnect_all">Disconnect all</string>
     <string name="connected">Connected</string>
     <string name="disconnected">Disconnected</string>
     <string name="connecting">Connecting…</string>
     <string name="connect">Connect</string>
     <string name="reconnect">Reconnect</string>
     <string name="could_not_connect">Could not connect</string>
+    <string name="request_failed">Request failed</string>
+    <string name="method_failed">%1$s failed</string>
     <string name="incompatible_daemon_title">Update Herdr on the host</string>
     <string name="incompatible_daemon_text">Herdr on this host is %1$s; Bellterm needs %2$s or later.\n\nUpdate Herdr runs herdr update --handoff on the host, which hands running sessions to the new version. Or run it there yourself, then tap Reconnect.</string>
     <string name="update_herdr">Update Herdr</string>
@@ -29,6 +34,7 @@
     <string name="incompatible_app_title">Update Bellterm</string>
     <string name="incompatible_app_text">Herdr on this host (%1$s) is newer than this version of Bellterm supports. Update Bellterm, then reconnect.</string>
     <string name="unknown_version">an unknown version</string>
+    <string name="agent">Agent</string>
     <string name="needs_input_named">%1$s needs input</string>
     <string name="more">More options</string>
     <string name="edit">Edit</string>
@@ -56,7 +62,7 @@
     <string name="add_node">Add node</string>
     <string name="edit_node">Edit node</string>
     <string name="delete_node_title">Delete %1$s?</string>
-    <string name="delete_node_text">Only the saved node is removed. Herdr and everything running on the host are untouched; nodes that jumped through it will connect directly.</string>
+    <string name="delete_node_text">This removes the node and any Herdr machines added through it from this device. Other nodes that used it as a jump host will connect directly. Remote sessions and programs keep running.</string>
     <string name="no_nodes_title">No nodes yet</string>
     <string name="no_nodes_text">Add a host that runs Herdr, or import the hosts in your ~/.ssh/config.</string>
     <string name="no_matches">No nodes match</string>
@@ -220,6 +226,7 @@
     <string name="dark_scheme">Terminal colours · dark</string>
     <string name="light_scheme">Terminal colours · light</string>
     <string name="section_font">Terminal font</string>
+    <string name="font_system">System monospace</string>
     <string name="font_download_size">Download %1$s MB</string>
     <string name="font_get_styles">More styles</string>
     <string name="font_download_failed">Download failed: %1$s</string>

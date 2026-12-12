@@ -37,6 +37,15 @@ class ShellViewTest {
     }
 
     @Test
+    fun agentNamesPreferTheUserLabelAndLeaveTheFallbackToTheUi() {
+        val agent = ShellView.parse(json).agents.single()
+        assertEquals("Build", agent.copy(name = "Build").displayName)
+        assertEquals("claude", agent.copy(name = " ").displayName)
+        assertNull(agent.copy(agent = null).displayName)
+        assertNull(agent.copy(name = "", agent = " ").displayName)
+    }
+
+    @Test
     fun unknownStatusesAreUnknown() {
         assertEquals(AgentStatus.Unknown, AgentStatus.parse("sleeping"))
     }

@@ -40,12 +40,10 @@ class FontManager(private val context: Context) {
     /** Bumped whenever the set of available fonts changes. */
     val changes: StateFlow<Int> = _changes
 
-    fun choices(): List<FontChoice> =
+    fun choices(systemName: String): List<FontChoice> =
         FontCatalog.fonts.map { FontChoice(it.id, it.name, it, available(it), nerd = true) } +
-            FontChoice(SYSTEM, "System monospace", null, available = true, nerd = false) +
+            FontChoice(SYSTEM, systemName, null, available = true, nerd = false) +
             customFiles().map { FontChoice(CUSTOM + it.name, it.nameWithoutExtension, null, available = true, nerd = false) }
-
-    fun displayName(id: String): String = choices().firstOrNull { it.id == id }?.name ?: FontCatalog.fonts.first().name
 
     private fun customFiles(): List<File> =
         customDir.listFiles { file -> file.extension.lowercase() in setOf("ttf", "otf") }?.sortedBy { it.name }.orEmpty()

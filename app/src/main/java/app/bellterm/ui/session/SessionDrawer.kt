@@ -130,7 +130,7 @@ fun SessionDrawer(
                         selected = agent.focused,
                         onClick = { onAgent(agent) },
                         leading = { background -> DrawerStatusDot(agent.status, background) },
-                        title = agent.displayName,
+                        title = agent.displayName ?: stringResource(R.string.agent),
                         detail = listOfNotNull(agent.status.label(), workspace?.label, agent.title).joinToString(" · "),
                         detailLines = 2,
                     )
