@@ -14,11 +14,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -128,7 +131,7 @@ internal sealed interface Prompt {
  * row holds the focused workspace's tabs, and the terminal shows the focused
  * tab's panes as the daemon lays them out.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionScreen(
     app: BelltermApp,
@@ -393,7 +396,12 @@ fun SessionScreen(
                 AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter), onUserDismiss = notifications::onUserDismiss)
             }
             key(connection) {
+                val keyboardVisible = WindowInsets.isImeVisible
                 ExtraKeysRow(
+                    keyboardVisible = keyboardVisible,
+                    onToggleKeyboard = {
+                        if (keyboardVisible) terminal?.hideKeyboard() else terminal?.showKeyboard()
+                    },
                     keys = settings.extraKeyOrder.map(::extraKey),
                     latched = latched,
                     onLatch = { latched = it; terminal?.latchedMeta = it },

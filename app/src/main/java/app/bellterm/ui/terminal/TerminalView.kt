@@ -331,7 +331,8 @@ class TerminalView(context: Context) : View(context) {
                 pane != null && !pane.focused -> listener?.onFocusPane(pane)
                 pane == null || pane.mouseReporting -> listener?.onTap(pane, target.second, target.third)
             }
-            showKeyboard()
+            // Keep hardware keyboard input on the terminal without opening the IME.
+            requestFocus()
             return true
         }
 

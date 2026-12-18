@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,13 +15,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -38,10 +43,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.bellterm.R
 import app.bellterm.data.ExtraKeyId
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -87,6 +96,8 @@ fun extraKey(id: ExtraKeyId): ExtraKey = extraKeysById.getValue(id)
 @Composable
 fun ExtraKeysRow(
     keys: List<ExtraKey>,
+    keyboardVisible: Boolean,
+    onToggleKeyboard: () -> Unit,
     latched: Int,
     onLatch: (Int) -> Unit,
     onKey: (keyCode: Int, metaState: Int, repeat: Boolean) -> Unit,
@@ -99,18 +110,18 @@ fun ExtraKeysRow(
     val currentOnLatch by rememberUpdatedState(onLatch)
     val currentLatched by rememberUpdatedState(latched)
     val colors = MaterialTheme.colorScheme
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .background(colors.surface)
             .drawBehind { drawRect(colors.outlineVariant, size = size.copy(height = 1.dp.toPx())) }
             .then(modifier)
             .testTag("extra_keys"),
-        // Centred when the keys fit; a narrower screen scrolls them instead.
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
+            Modifier.weight(1f).wrapContentWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -181,6 +192,19 @@ fun ExtraKeysRow(
                     )
                 }
             }
+        }
+        VerticalDivider(Modifier.height(24.dp))
+        Box(
+            Modifier.widthIn(min = 48.dp).height(40.dp)
+                .testTag("session:keyboard")
+                .clickable(role = Role.Button, onClick = onToggleKeyboard),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (keyboardVisible) R.drawable.ic_keyboard_hide else R.drawable.ic_keyboard),
+                stringResource(if (keyboardVisible) R.string.hide_keyboard else R.string.show_keyboard),
+                tint = if (keyboardVisible) colors.primary else colors.onSurface,
+            )
         }
     }
 }

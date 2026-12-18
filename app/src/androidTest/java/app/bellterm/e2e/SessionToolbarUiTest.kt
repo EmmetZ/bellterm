@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -47,6 +48,7 @@ import app.bellterm.core.Connection
 import app.bellterm.core.Machine
 import app.bellterm.core.ShellView
 import app.bellterm.core.Tab
+import app.bellterm.data.ExtraKeyId
 import app.bellterm.data.HostIcon
 import app.bellterm.data.Node
 import app.bellterm.data.ThemeMode
@@ -56,6 +58,8 @@ import app.bellterm.ui.session.AgentStatusDot
 import app.bellterm.ui.session.SessionDrawer
 import app.bellterm.ui.session.SessionScreen
 import app.bellterm.ui.session.SessionToolbar
+import app.bellterm.ui.terminal.ExtraKeysRow
+import app.bellterm.ui.terminal.extraKey
 import app.bellterm.ui.theme.BelltermTheme
 import app.bellterm.ui.theme.TerminalChromeTheme
 import app.bellterm.ui.theme.TerminalSchemes
@@ -69,6 +73,41 @@ import org.junit.Test
 class SessionToolbarUiTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun keyboardButtonStaysFixedAndTracksImeVisibility() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var visible by mutableStateOf(false)
+        var toggles = 0
+        compose.setContent {
+            Box(Modifier.width(200.dp)) {
+                ExtraKeysRow(
+                    keys = ExtraKeyId.entries.map(::extraKey),
+                    keyboardVisible = visible,
+                    onToggleKeyboard = { toggles++ },
+                    latched = 0,
+                    onLatch = {},
+                    onKey = { _, _, _ -> },
+                    onText = {},
+                )
+            }
+        }
+        val button = compose.onNodeWithTag("session:keyboard")
+        val bounds = button.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("key:${extraKey(ExtraKeyId.entries.last()).label}").performScrollTo().assertIsDisplayed()
+        assertEquals(bounds, button.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithContentDescription(context.getString(R.string.show_keyboard)).performClick()
+        compose.runOnIdle {
+            assertEquals(1, toggles)
+            visible = true
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.hide_keyboard)).performClick()
+        compose.runOnIdle {
+            assertEquals(2, toggles)
+            visible = false
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.show_keyboard)).assertIsDisplayed()
+    }
 
     @Test
     fun statusDotsAndNotificationUseTheSessionColours() {

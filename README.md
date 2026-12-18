@@ -123,6 +123,9 @@ Android conventions it follows:
   Open the same drawer with the top-left button or a rightward drag across the
   terminal (leftward in RTL layouts); it follows the finger in both directions.
   A foreground-service notification shows the attachment, with **Disconnect**.
+- Use the fixed keyboard button beside the extra keys to show or hide the
+  soft keyboard. Taps focus other panes or click in mouse-enabled programs
+  and popups without changing keyboard visibility.
 - The soft keyboard types straight into the focused pane: no suggestions or
   autocorrect, and CJK input methods compose in place at the cursor.
 - A single 44 dp session toolbar keeps the workspace drawer, scrollable tabs,

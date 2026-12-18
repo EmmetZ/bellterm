@@ -1,0 +1,1 @@
+Use the keyboard button beside the extra keys to show or hide the soft keyboard. Tap to focus a pane or click in a mouse-enabled app without opening the keyboard.
