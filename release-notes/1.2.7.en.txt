@@ -1,0 +1,1 @@
+Completion notifications are no longer forced silent. All agent notifications sent to Android now follow the Agents channel settings for banners, sound and vibration.
